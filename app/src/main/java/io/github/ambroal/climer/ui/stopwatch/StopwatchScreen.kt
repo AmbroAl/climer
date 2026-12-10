@@ -112,9 +112,10 @@ fun StopwatchScreen(onOpenSettings: () -> Unit, viewModel: StopwatchViewModel = 
             // Come il timer in orizzontale: tempo a tutta larghezza, comandi in una fascia sotto.
             Column(Modifier.fillMaxSize().padding(padding)) {
                 TimeArea(state, Modifier.weight(1f).fillMaxWidth())
+                // In proporzione, non con larghezza fissa ai comandi: all'avviso serve spazio per "Avviso ogni" su una riga.
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     alert(Modifier.weight(1f).padding(start = 16.dp))
-                    controls(Modifier.width(400.dp))
+                    controls(Modifier.weight(1.2f))
                 }
             }
         } else {
