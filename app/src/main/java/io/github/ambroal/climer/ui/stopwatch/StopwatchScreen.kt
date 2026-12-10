@@ -72,6 +72,7 @@ import io.github.ambroal.climer.domain.format.formatStopwatch
 import io.github.ambroal.climer.ui.components.ConfirmDialog
 import io.github.ambroal.climer.ui.components.DurationPickerDialog
 import io.github.ambroal.climer.ui.components.NotificationPermissionRequest
+import io.github.ambroal.climer.ui.components.fittingFontSize
 import io.github.ambroal.climer.ui.components.isLandscape
 import io.github.ambroal.climer.ui.theme.Palette
 import io.github.ambroal.climer.ui.theme.contentColorFor
@@ -253,8 +254,8 @@ private fun TimeArea(state: StopwatchUiState, modifier: Modifier) {
     val content = if (colored) contentColorFor(background) else Color.White
     BoxWithConstraints(modifier.background(background), contentAlignment = Alignment.Center) {
         val text = formatStopwatch(state.elapsedMs)
-        val size = (maxWidth.value / (text.length * 0.62f)).coerceAtMost(maxHeight.value * 0.6f).coerceAtMost(160f).sp
-        Text(text, color = content, fontSize = size, fontWeight = FontWeight.Black, maxLines = 1)
+        val size = fittingFontSize(text, maxWidth, FontWeight.Black).coerceAtMost(maxHeight.value * 0.6f).coerceAtMost(160f).sp
+        Text(text, color = content, fontSize = size, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
     }
 }
 

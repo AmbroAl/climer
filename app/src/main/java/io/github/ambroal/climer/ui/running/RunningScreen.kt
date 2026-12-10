@@ -77,6 +77,7 @@ import io.github.ambroal.climer.timer.totalDurationMs
 import io.github.ambroal.climer.ui.components.ConfirmDialog
 import io.github.ambroal.climer.ui.components.IntervalConfigEditor
 import io.github.ambroal.climer.ui.components.NotificationPermissionRequest
+import io.github.ambroal.climer.ui.components.fittingFontSize
 import io.github.ambroal.climer.ui.components.isLandscape
 import io.github.ambroal.climer.ui.theme.FinishedColor
 import io.github.ambroal.climer.ui.theme.contentColorFor
@@ -274,8 +275,8 @@ private fun FittedPhaseClock(state: RunningUiState, color: Color, modifier: Modi
     BoxWithConstraints(modifier.padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
         val name = state.phaseType?.let { stringResource(phaseNameRes(it)) } ?: stringResource(R.string.speech_finished)
         val nameSize = (maxHeight.value * 0.16f).coerceIn(18f, 40f)
-        val digits = state.phaseRemaining.length.coerceAtLeast(5)
-        val clockSize = (maxWidth.value / (digits * 0.6f)).coerceAtMost((maxHeight.value - nameSize * 1.3f) * 0.82f)
+        val clockSize = fittingFontSize(state.phaseRemaining, maxWidth, FontWeight.Black)
+            .coerceAtMost((maxHeight.value - nameSize * 1.3f) * 0.82f)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 name.uppercase(),
@@ -293,7 +294,8 @@ private fun FittedPhaseClock(state: RunningUiState, color: Color, modifier: Modi
                     fontSize = clockSize.sp,
                     lineHeight = (clockSize * 1.05f).sp,
                     fontWeight = FontWeight.Black,
-                    maxLines = 1
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
@@ -303,9 +305,7 @@ private fun FittedPhaseClock(state: RunningUiState, color: Color, modifier: Modi
 @Composable
 private fun PhaseClock(state: RunningUiState, color: Color, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        // Le cifre occupano circa 0,6 em ciascuna: "00:10" sta nella larghezza disponibile.
-        val digits = state.phaseRemaining.length.coerceAtLeast(5)
-        val clockSize = (maxWidth.value / (digits * 0.6f)).coerceAtMost(maxHeight.value * 0.55f).sp
+        val clockSize = fittingFontSize(state.phaseRemaining, maxWidth, FontWeight.Black).coerceAtMost(maxHeight.value * 0.55f).sp
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val name = state.phaseType?.let { stringResource(phaseNameRes(it)) } ?: stringResource(R.string.speech_finished)
             Text(
@@ -318,7 +318,14 @@ private fun PhaseClock(state: RunningUiState, color: Color, modifier: Modifier) 
                 modifier = Modifier.semantics { heading() }
             )
             if (!state.isFinished) {
-                Text(state.phaseRemaining, color = color, fontSize = clockSize, fontWeight = FontWeight.Black, maxLines = 1)
+                Text(
+                    state.phaseRemaining,
+                    color = color,
+                    fontSize = clockSize,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }
