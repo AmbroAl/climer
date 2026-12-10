@@ -18,8 +18,8 @@ android {
         applicationId = "io.github.ambroal.climer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.3.1"
+        versionCode = 5
+        versionName = "0.3.2"
     }
 
     // La chiave di release resta fuori da git: senza keystore.properties la release esce non firmata.
