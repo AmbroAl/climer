@@ -7,11 +7,12 @@ Funziona tutto sul telefono: niente account, niente pubblicità, niente connessi
 
 - **Timer a intervalli**: Prepara, Lavora, Riposa, Round, Cicli, Pausa tra i cicli e Break, con colori per fase.
 - **Segnali**: suoni, voce in italiano e vibrazione. I suoni seguono il volume multimediale e si sentono anche col telefono in silenzioso.
-- **Schermo spento e app in background**: il timer continua con una notifica, e riprende anche se Android chiude l'app.
+- **Schermo spento e app in background**: il timer continua con una notifica che mostra fase, mano, peso e round e ha i comandi, e riprende anche se Android chiude l'app.
 - **Programmi e sedute**: blocchi con esercizio, attrezzo, mano (destra, sinistra, alternata) e carico in kg o in % di un massimale. Un blocco si avvia da solo, oppure si avvia tutta la seduta e i blocchi si susseguono.
 - **Massimali**: tipi di misura liberi, storico e grafico, anche per mano.
 - **Storico** delle sedute con le note.
-- **Cronometro** con giri e avviso periodico: suono, voce, vibrazione, cambio colore.
+- **Cronometro** con giri e avviso periodico: suono, voce, vibrazione, cambio colore. I tempi si salvano con nome e nota.
+- **In orizzontale** il colore della fase riempie lo schermo e il tempo si legge da lontano.
 - **Backup** su file, da esportare e reimportare.
 
 ## Privacy
