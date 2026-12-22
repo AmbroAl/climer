@@ -17,6 +17,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
+/**
+ * Uscendo da un timer mai avviato lo si chiude, invece di lasciarlo "in corso"; per un blocco si toglie
+ * anche la registrazione vuota. True se il timer è stato chiuso.
+ */
+suspend fun discardIfUnstarted(controller: TimerController, workouts: WorkoutRepository): Boolean {
+    if (controller.hasStarted()) return false
+    val ui = controller.state.value ?: return false
+    controller.stop()
+    ui.workoutId?.let { workouts.discardBlockLogs(it, ui.blockLogIds) }
+    return true
+}
+
 @HiltViewModel
 class RunningViewModel @Inject constructor(
     private val controller: TimerController,
@@ -42,17 +54,8 @@ class RunningViewModel @Inject constructor(
 
     fun stop() = controller.stop()
 
-    /**
-     * Uscendo da un timer mai avviato lo si chiude, invece di lasciarlo "in corso"; per un blocco si toglie
-     * anche la registrazione vuota. True se il timer è stato chiuso.
-     */
-    suspend fun discardIfUnstarted(): Boolean {
-        if (controller.hasStarted()) return false
-        val ui = controller.state.value ?: return false
-        controller.stop()
-        ui.workoutId?.let { workouts.discardBlockLogs(it, ui.blockLogIds) }
-        return true
-    }
+    /** Vedi [discardIfUnstarted]. */
+    suspend fun discardIfUnstarted(): Boolean = discardIfUnstarted(controller, workouts)
 
     /**
      * Applica la modifica al timer in corso e la salva nel timer o nel blocco di origine.

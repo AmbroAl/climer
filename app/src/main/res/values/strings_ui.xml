@@ -193,7 +193,7 @@
     <string name="import_confirm_title">Importare i dati?</string>
     <string name="import_confirm_text">Tutti i timer, programmi, massimali e lo storico attuali verranno sostituiti dal contenuto del file. Un timer in corso verrà fermato.</string>
     <string name="attachment_missing">Documento non trovato su questo telefono: allegalo di nuovo.</string>
-    <string name="timer_running_back">Timer in corso · tocca per tornare</string>
+    <string name="back_to_timer">Torna al timer</string>
     <string name="restart_block">Riavvia</string>
     <string name="restart_block_title">Riavviare il blocco?</string>
     <string name="restart_block_text">Il blocco riparte da Prepara. La seduta registrata resta la stessa.</string>
@@ -232,5 +232,9 @@
     <string name="replace_timer_confirm">Ferma e continua</string>
     <string name="finish_running_title">Terminare la seduta?</string>
     <string name="finish_running_text">Il timer è ancora in corso: verrà fermato e il blocco non risulterà completato.</string>
-    <string name="stopwatch_running_back">Cronometro in corso · tocca per tornare</string>
+    <string name="saved">Salvato</string>
+    <string name="saved_times">Tempi salvati</string>
+    <string name="save_time_title">Salvare %1$s?</string>
+    <string name="delete_time_title">Eliminare il tempo?</string>
+    <string name="delete_time_text">\"%1$s\" verrà eliminato.</string>
 </resources>

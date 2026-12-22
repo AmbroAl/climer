@@ -123,7 +123,7 @@ fun AppNavHost(
         AppScaffold(
             nav,
             runningBar = timerActive && !onRunning && destination != null,
-            stopwatch = activeMode == RunMode.STOPWATCH,
+            appViewModel = appViewModel,
             onOpenRunning = openRunning,
             bottomBar = showBar && !rail,
             isSelected = { destination?.hasRoute(it.routeClass) == true },
@@ -136,7 +136,7 @@ fun AppNavHost(
 private fun AppScaffold(
     nav: NavHostController,
     runningBar: Boolean,
-    stopwatch: Boolean,
+    appViewModel: AppViewModel,
     onOpenRunning: () -> Unit,
     bottomBar: Boolean,
     isSelected: (TopLevel) -> Boolean,
@@ -145,7 +145,7 @@ private fun AppScaffold(
     Scaffold(
         bottomBar = {
             Column {
-                if (runningBar) RunningTimerBar(stopwatch = stopwatch, onOpen = onOpenRunning)
+                if (runningBar) RunningTimerBar(appViewModel, onOpen = onOpenRunning)
                 if (bottomBar) {
                     NavigationBar {
                         topLevels.forEach { item ->
