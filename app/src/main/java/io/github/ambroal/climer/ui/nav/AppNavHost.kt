@@ -1,10 +1,17 @@
 package io.github.ambroal.climer.ui.nav
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.AvTimer
@@ -120,15 +127,19 @@ fun AppNavHost(
                 Spacer(Modifier.weight(1f))
             }
         }
-        AppScaffold(
-            nav,
-            runningBar = timerActive && !onRunning && destination != null,
-            appViewModel = appViewModel,
-            onOpenRunning = openRunning,
-            bottomBar = showBar && !rail,
-            isSelected = { destination?.hasRoute(it.routeClass) == true },
-            onSelect = goTo
-        )
+        // La colonna delle schede copre già il bordo sinistro: il contenuto non deve lasciarlo libero due volte.
+        val side = if (rail) WindowInsets.safeDrawing.only(WindowInsetsSides.Start) else WindowInsets(0)
+        Box(Modifier.consumeWindowInsets(side)) {
+            AppScaffold(
+                nav,
+                runningBar = timerActive && !onRunning && destination != null,
+                appViewModel = appViewModel,
+                onOpenRunning = openRunning,
+                bottomBar = showBar && !rail,
+                isSelected = { destination?.hasRoute(it.routeClass) == true },
+                onSelect = goTo
+            )
+        }
     }
 }
 
@@ -145,7 +156,7 @@ private fun AppScaffold(
     Scaffold(
         bottomBar = {
             Column {
-                if (runningBar) RunningTimerBar(appViewModel, onOpen = onOpenRunning)
+                if (runningBar) RunningTimerBar(appViewModel, onOpen = onOpenRunning, lowest = !bottomBar)
                 if (bottomBar) {
                     NavigationBar {
                         topLevels.forEach { item ->
@@ -161,7 +172,14 @@ private fun AppScaffold(
             }
         }
     ) { padding ->
-        NavHost(nav, startDestination = TimersRoute, modifier = Modifier.padding(bottom = padding.calculateBottomPadding())) {
+        // Senza barre in basso ogni schermata arriva al bordo e tiene conto da sé dei tasti di sistema.
+        val aboveBars = if (runningBar || bottomBar) {
+            val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
+            Modifier.padding(bottom).consumeWindowInsets(bottom)
+        } else {
+            Modifier
+        }
+        NavHost(nav, startDestination = TimersRoute, modifier = aboveBars) {
             composable<TimersRoute> {
                 TimerListScreen(
                     onOpenSettings = { nav.navigate(SettingsRoute) },

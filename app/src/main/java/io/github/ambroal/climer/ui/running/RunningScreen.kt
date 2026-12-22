@@ -61,7 +61,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -131,15 +130,17 @@ fun RunningScreen(onExit: () -> Unit, onEditSounds: () -> Unit, viewModel: Runni
     val onShowIntervals = { showIntervals = true }
     val onRestart = { confirmRestart = true }
     if (isLandscape()) {
-        // In orizzontale l'altezza è poca: fasce sottili sopra e sotto, il colore della fase a tutta larghezza in mezzo.
-        Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-            LandscapeHeader(state, onClose = exit, onEditTimer = openEditor, onEditSounds = onEditSounds)
-            Box(Modifier.weight(1f).fillMaxWidth().background(phaseColor)) {
-                PhaseFlash(state.currentIndex, enabled = state.settings.screenFlash)
-                FittedPhaseClock(state, onPhase, Modifier.fillMaxSize())
-            }
-            LandscapeControls(state, onShowIntervals, onToggle = viewModel::togglePause, onDone = exit, onRestart = onRestart)
-        }
+        LandscapeRunning(
+            state,
+            phaseColor,
+            onPhase,
+            onClose = exit,
+            onEditTimer = openEditor,
+            onEditSounds = onEditSounds,
+            onShowIntervals = onShowIntervals,
+            onToggle = viewModel::togglePause,
+            onRestart = onRestart
+        )
     } else {
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
             Header(state, onClose = exit, onEditTimer = openEditor, onEditSounds = onEditSounds)
@@ -207,21 +208,17 @@ private fun PhaseArea(state: RunningUiState, phaseColor: Color, onPhase: Color, 
 private fun Header(state: RunningUiState, onClose: () -> Unit, onEditTimer: () -> Unit, onEditSounds: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(96.dp)) {
         CloseButton(onClose, Modifier.width(120.dp).fillMaxHeight())
-        MoreMenu(onEditTimer, onEditSounds, Modifier.fillMaxHeight())
-        TotalInfo(state, 40.sp, Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp))
-    }
-}
-
-/** Testata orizzontale: come quella verticale ma più bassa, con il carico al centro. */
-@Composable
-private fun LandscapeHeader(state: RunningUiState, onClose: () -> Unit, onEditTimer: () -> Unit, onEditSounds: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-        CloseButton(onClose, Modifier.width(96.dp).fillMaxHeight())
-        MoreMenu(onEditTimer, onEditSounds, Modifier.fillMaxHeight())
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            state.banner?.let { LoadSummary(it, state.exercise, state.equipment) }
+        MoreMenu(onEditTimer, onEditSounds, Modifier.fillMaxHeight()) { open ->
+            IconButton(onClick = open, modifier = Modifier.size(64.dp)) {
+                Icon(
+                    Icons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.more_options),
+                    tint = Color.White,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
         }
-        TotalInfo(state, 30.sp, Modifier.padding(horizontal = 16.dp))
+        TotalInfo(state, Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp))
     }
 }
 
@@ -241,17 +238,15 @@ private fun CloseButton(onClose: () -> Unit, modifier: Modifier) {
 }
 
 @Composable
-private fun MoreMenu(onEditTimer: () -> Unit, onEditSounds: () -> Unit, modifier: Modifier) {
+internal fun MoreMenu(
+    onEditTimer: () -> Unit,
+    onEditSounds: () -> Unit,
+    modifier: Modifier = Modifier,
+    button: @Composable (onOpen: () -> Unit) -> Unit
+) {
     Box(modifier, contentAlignment = Alignment.Center) {
         var menuOpen by remember { mutableStateOf(false) }
-        IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(64.dp)) {
-            Icon(
-                Icons.Default.MoreVert,
-                contentDescription = stringResource(R.string.more_options),
-                tint = Color.White,
-                modifier = Modifier.size(32.dp)
-            )
-        }
+        button { menuOpen = true }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.edit_timer)) },
@@ -274,44 +269,11 @@ private fun MoreMenu(onEditTimer: () -> Unit, onEditSounds: () -> Unit, modifier
 }
 
 @Composable
-private fun TotalInfo(state: RunningUiState, fontSize: TextUnit, modifier: Modifier) {
+private fun TotalInfo(state: RunningUiState, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.Center) {
-        Text(state.totalRemaining, color = Color.White, fontSize = fontSize, fontWeight = FontWeight.Black)
+        Text(state.totalRemaining, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Black)
         val title = state.blockLabel?.let { stringResource(R.string.block_of, state.title, it) } ?: state.title
         Text(title.uppercase(), color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
-}
-
-/** Nome della fase sopra, tempo grande quanto lo spazio lascia anche in altezza (in orizzontale ce n'è poca). */
-@Composable
-private fun FittedPhaseClock(state: RunningUiState, color: Color, modifier: Modifier) {
-    BoxWithConstraints(modifier.padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-        val name = state.phaseType?.let { stringResource(phaseNameRes(it)) } ?: stringResource(R.string.speech_finished)
-        val nameSize = (maxHeight.value * 0.16f).coerceIn(18f, 40f)
-        val clockSize = fittingFontSize(state.phaseRemaining, maxWidth, FontWeight.Black)
-            .coerceAtMost((maxHeight.value - nameSize * 1.3f) * 0.82f)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                name.uppercase(),
-                color = color,
-                fontSize = nameSize.sp,
-                lineHeight = (nameSize * 1.1f).sp,
-                fontWeight = FontWeight.Black,
-                maxLines = 1,
-                modifier = Modifier.semantics { heading() }
-            )
-            if (!state.isFinished) {
-                Text(
-                    state.phaseRemaining,
-                    color = color,
-                    fontSize = clockSize.sp,
-                    lineHeight = (clockSize * 1.05f).sp,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-        }
     }
 }
 
@@ -346,7 +308,7 @@ private fun PhaseClock(state: RunningUiState, color: Color, modifier: Modifier) 
 
 /** Mano e peso da mostrare ("DESTRA · 22,5 KG", o i pesi di entrambe le mani); vuoto se il blocco non ne ha. */
 @Composable
-private fun loadText(banner: Banner): String {
+internal fun loadText(banner: Banner): String {
     val side = when (banner.side) {
         Side.RIGHT -> stringResource(R.string.side_right)
         Side.LEFT -> stringResource(R.string.side_left)
@@ -387,29 +349,6 @@ private fun LoadBanner(banner: Banner, exercise: String, equipment: String) {
     }
 }
 
-/** Il carico in una riga, per la testata orizzontale; al cambio mano "CAMBIA" sta sopra, in evidenza. */
-@Composable
-private fun LoadSummary(banner: Banner, exercise: String, equipment: String) {
-    val main = loadText(banner)
-    if (main.isEmpty()) return
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        if (banner.change) {
-            Text(
-                stringResource(R.string.change_label).uppercase(),
-                color = FinishedColor,
-                fontSize = 13.sp,
-                lineHeight = 15.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Text(main, color = Color.White, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black, maxLines = 1)
-        val detail = detailText(exercise, equipment)
-        if (!banner.change && detail.isNotEmpty()) {
-            Text(detail, color = Color(0xFFBDBDBD), fontSize = 13.sp, lineHeight = 15.sp, maxLines = 1)
-        }
-    }
-}
-
 @Composable
 private fun NextStrip(state: RunningUiState) {
     val next = state.nextType
@@ -440,46 +379,6 @@ private fun BottomControls(state: RunningUiState, onToggle: () -> Unit, onDone: 
         Spacer(Modifier.width(8.dp))
         RestartButton(onRestart, Modifier.size(width = 56.dp, height = ControlSize))
         Counter(stringResource(R.string.cycles_left), state.cyclesLeft, CyclesColor, Modifier.weight(1f))
-    }
-}
-
-/** Riga dei comandi in orizzontale: il "Prossimo" sta tra i contatori e, toccato, apre gli intervalli. */
-@Composable
-private fun LandscapeControls(
-    state: RunningUiState,
-    onShowIntervals: () -> Unit,
-    onToggle: () -> Unit,
-    onDone: () -> Unit,
-    onRestart: () -> Unit
-) {
-    Row(Modifier.fillMaxWidth().height(104.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Counter(stringResource(R.string.rounds_left), state.roundsLeft, RoundsColor, Modifier.weight(1f))
-        NextBox(state, onShowIntervals, Modifier.width(220.dp).height(80.dp))
-        Spacer(Modifier.width(12.dp))
-        PlayButton(state, onToggle, onDone, Modifier.size(80.dp))
-        Spacer(Modifier.width(8.dp))
-        RestartButton(onRestart, Modifier.size(width = 52.dp, height = 80.dp))
-        Counter(stringResource(R.string.cycles_left), state.cyclesLeft, CyclesColor, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun NextBox(state: RunningUiState, onShowIntervals: () -> Unit, modifier: Modifier) {
-    val next = state.nextType
-    val blockName = state.nextBlockName
-    val (color, label, name) = when {
-        next != null -> Triple(phaseColor(next, state.settings), stringResource(R.string.next), stringResource(phaseNameRes(next)))
-        blockName != null -> Triple(phaseColor(PhaseType.PREPARE, state.settings), stringResource(R.string.next_block), blockName)
-        else -> Triple(Color(0xFF2A2A2A), stringResource(R.string.see_intervals), "")
-    }
-    val content = contentColorFor(color)
-    Column(
-        modifier.background(color).clickable(onClick = onShowIntervals).padding(horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text("${label.uppercase()}  »", color = content, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        if (name.isNotEmpty()) Text(name.uppercase(), color = content, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 1)
     }
 }
 
@@ -531,7 +430,7 @@ private fun Counter(label: String, value: Int, color: Color, modifier: Modifier)
 }
 
 @Composable
-private fun PhaseFlash(index: Int, enabled: Boolean) {
+internal fun PhaseFlash(index: Int, enabled: Boolean) {
     val alpha = remember { Animatable(0f) }
     LaunchedEffect(index) {
         if (!enabled) return@LaunchedEffect

@@ -191,7 +191,7 @@
     <string name="import_done">Dati importati.</string>
     <string name="import_invalid">File non valido: nessun dato è stato modificato.</string>
     <string name="import_confirm_title">Importare i dati?</string>
-    <string name="import_confirm_text">Tutti i timer, programmi, massimali e lo storico attuali verranno sostituiti dal contenuto del file. Un timer in corso verrà fermato.</string>
+    <string name="import_confirm_text">Timer, programmi, massimali, storico e tempi salvati verranno sostituiti dal contenuto del file. Un timer in corso verrà fermato.</string>
     <string name="attachment_missing">Documento non trovato su questo telefono: allegalo di nuovo.</string>
     <string name="back_to_timer">Torna al timer</string>
     <string name="restart_block">Riavvia</string>
@@ -221,6 +221,7 @@
     <string name="lap_summary">Giro %1$d · %2$s</string>
     <string name="reset">Azzera</string>
     <string name="alert_every">Avviso ogni</string>
+    <string name="alert_off">Avviso spento</string>
     <string name="alert_on_each">A ogni avviso</string>
     <string name="close_stopwatch_title">Chiudere il cronometro?</string>
     <string name="close_stopwatch_text">Il tempo e i giri verranno azzerati.</string>

@@ -7,7 +7,9 @@ import io.github.ambroal.climer.domain.load.Side
 import io.github.ambroal.climer.domain.load.SideMode
 import io.github.ambroal.climer.timer.Phase
 import io.github.ambroal.climer.timer.PhaseType
+import io.github.ambroal.climer.timer.RoundProgress
 import io.github.ambroal.climer.timer.RunningUi
+import io.github.ambroal.climer.timer.roundProgress
 
 /**
  * Fascia mano/peso: [change] = siamo nel riposo tra i cicli e si prepara la mano successiva.
@@ -24,6 +26,7 @@ data class RunningUiState(
     val nextType: PhaseType? = null,
     val roundsLeft: Int = 0,
     val cyclesLeft: Int = 0,
+    val progress: RoundProgress? = null,
     val isRunning: Boolean = false,
     val isFinished: Boolean = false,
     val banner: Banner? = null,
@@ -71,6 +74,7 @@ fun toRunningUiState(ui: RunningUi?, settings: AppSettings): RunningUiState {
         nextType = ui.phases.getOrNull(snap.phaseIndex + 1)?.type,
         roundsLeft = roundsLeft,
         cyclesLeft = cyclesLeft,
+        progress = roundProgress(ui),
         isRunning = snap.isRunning,
         isFinished = snap.isFinished,
         banner = banner,

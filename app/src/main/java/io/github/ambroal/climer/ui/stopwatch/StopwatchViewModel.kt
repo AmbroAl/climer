@@ -15,6 +15,7 @@ import io.github.ambroal.climer.timer.RunMode
 import io.github.ambroal.climer.timer.TimerController
 import io.github.ambroal.climer.timer.TimerRunState
 import io.github.ambroal.climer.timer.lapRows
+import io.github.ambroal.climer.timer.nextAlertMs
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +31,8 @@ data class StopwatchUiState(
     val elapsedMs: Long = 0,
     val laps: List<LapRow> = emptyList(),
     val alertCount: Int = 0,
+    /** Tempo a cui scatta il prossimo avviso; null a cronometro fermo o con gli avvisi spenti. */
+    val nextAlertMs: Long? = null,
     /** C'è un timer (non il cronometro) in corso: avviare il cronometro lo sostituirebbe. */
     val confirmReplace: Boolean = false,
     val settings: AppSettings = AppSettings(),
@@ -68,6 +71,7 @@ class StopwatchViewModel @Inject constructor(
             elapsedMs = sw?.elapsedMs ?: 0,
             laps = lapRows(sw?.laps.orEmpty()),
             alertCount = sw?.alertCount ?: 0,
+            nextAlertMs = sw?.let(::nextAlertMs),
             confirmReplace = c,
             settings = s,
             records = records,

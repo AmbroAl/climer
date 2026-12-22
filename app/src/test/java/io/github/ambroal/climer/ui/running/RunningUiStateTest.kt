@@ -10,6 +10,7 @@ import io.github.ambroal.climer.timer.ActiveRunStore
 import io.github.ambroal.climer.timer.FakeClock
 import io.github.ambroal.climer.timer.PhaseType
 import io.github.ambroal.climer.timer.QueuedBlock
+import io.github.ambroal.climer.timer.RoundProgress
 import io.github.ambroal.climer.timer.TimerController
 import io.github.ambroal.climer.timer.TimerRunState
 import kotlinx.coroutines.test.TestScope
@@ -70,6 +71,7 @@ class RunningUiStateTest {
         assertEquals(PhaseType.WORK, s.phaseType)
         assertEquals(25, s.roundsLeft)
         assertEquals(5, s.cyclesLeft)
+        assertEquals(RoundProgress(6, 30, 2, 6), s.progress)
     }
 
     @Test

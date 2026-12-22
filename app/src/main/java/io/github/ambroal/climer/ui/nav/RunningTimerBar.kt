@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -33,14 +34,19 @@ import io.github.ambroal.climer.timer.phaseNameRes
 import io.github.ambroal.climer.ui.components.ConfirmDialog
 import kotlinx.coroutines.launch
 
-/** Legge il tempo da sé: a ogni secondo si ridisegna la barra, non tutta l'app. */
+/**
+ * Legge il tempo da sé: a ogni secondo si ridisegna la barra, non tutta l'app.
+ * [lowest] = sotto non c'è altro: va lasciato libero lo spazio dei tasti di sistema.
+ */
 @Composable
-fun RunningTimerBar(viewModel: AppViewModel, onOpen: () -> Unit) {
+fun RunningTimerBar(viewModel: AppViewModel, onOpen: () -> Unit, lowest: Boolean) {
     val state by viewModel.bar.collectAsStateWithLifecycle()
     val bar = state ?: return
     val scope = rememberCoroutineScope()
     var confirm by rememberSaveable { mutableStateOf(false) }
-    RunningTimerBar(bar, onOpen, onClose = { scope.launch { if (!viewModel.requestClose()) confirm = true } })
+    RunningTimerBar(bar, onOpen, lowest, onClose = {
+        scope.launch { confirm = !viewModel.requestClose() }
+    })
     if (confirm) {
         val stopwatch = bar.mode == RunMode.STOPWATCH
         ConfirmDialog(
@@ -54,13 +60,14 @@ fun RunningTimerBar(viewModel: AppViewModel, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun RunningTimerBar(bar: RunningBarState, onOpen: () -> Unit, onClose: () -> Unit) {
+private fun RunningTimerBar(bar: RunningBarState, onOpen: () -> Unit, lowest: Boolean, onClose: () -> Unit) {
     val content = MaterialTheme.colorScheme.onPrimary
     Row(
         Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.primary)
             .clickable(onClickLabel = stringResource(R.string.back_to_timer), role = Role.Button, onClick = onOpen)
+            .then(if (lowest) Modifier.navigationBarsPadding() else Modifier)
             .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
