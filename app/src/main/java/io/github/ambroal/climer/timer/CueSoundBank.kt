@@ -10,6 +10,9 @@ import java.nio.ByteOrder
 
 private const val FALLBACK_SAMPLE_RATE = 48_000
 
+/** Uscita a bassa latenza e uscita normale. */
+private val KEEP_ALIVE_PATHS = listOf(true, false)
+
 /** Estrae i campioni PCM 16 bit dal chunk "data" di un WAV. */
 fun wavPcm(bytes: ByteArray): ShortArray {
     val (pos, size) = wavChunk(bytes, "data") ?: return ShortArray(0)
@@ -56,25 +59,32 @@ fun resamplePcm(pcm: ShortArray, from: Int, to: Int): ShortArray {
  * e il primo suono dopo il risveglio esce in ritardo, in modo irregolare.
  * Tutto alla frequenza nativa del telefono: su alcuni (es. Honor) la conversione nel percorso
  * a bassa latenza fa gracchiare l'audio.
+ * Android può rifiutare una traccia (servizio audio in avvio, troppe tracce aperte): quel suono manca, l'app no.
  */
 class CueSoundBank(context: Context, private val attributes: AudioAttributes, rawResources: List<Int>) {
     private val sampleRate = context.getSystemService(AudioManager::class.java)
         ?.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()
         ?.takeIf { it > 0 } ?: FALLBACK_SAMPLE_RATE
 
-    private val tracks: Map<Int, AudioTrack> = rawResources.associateWith { res ->
+    private val tracks = RetryCache<Int, AudioTrack> { res ->
         val bytes = context.resources.openRawResource(res).use { it.readBytes() }
         val pcm = resamplePcm(wavPcm(bytes), wavSampleRate(bytes) ?: sampleRate, sampleRate)
         staticTrack(pcm).apply { write(pcm, 0, pcm.size) }
     }
 
     // Silenzio in loop sia sull'uscita a bassa latenza (bip) sia su quella normale (voce).
-    private val keepAlive = listOf(true, false).map { lowLatency ->
+    private val keepAlive = RetryCache<Boolean, AudioTrack> { lowLatency ->
         val silence = ShortArray(sampleRate / 10)
         staticTrack(silence, lowLatency).apply {
             write(silence, 0, silence.size)
             setLoopPoints(0, silence.size, -1)
         }
+    }
+
+    init {
+        // Pronte prima del primo segnale: crearle al momento lo farebbe uscire in ritardo.
+        rawResources.forEach { tracks[it] }
+        KEEP_ALIVE_PATHS.forEach { keepAlive[it] }
     }
 
     private fun staticTrack(pcm: ShortArray, lowLatency: Boolean = true): AudioTrack = AudioTrack.Builder()
@@ -104,7 +114,7 @@ class CueSoundBank(context: Context, private val attributes: AudioAttributes, ra
     }
 
     fun keepAwake(active: Boolean) {
-        keepAlive.forEach { track ->
+        KEEP_ALIVE_PATHS.mapNotNull { keepAlive[it] }.forEach { track ->
             runCatching {
                 if (active && track.playState != AudioTrack.PLAYSTATE_PLAYING) {
                     track.reloadStaticData()
