@@ -17,7 +17,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -43,7 +45,11 @@ class SessionViewModel @Inject constructor(
 ) : ViewModel() {
     private val sessionId: Long = savedStateHandle.get<Long>("sessionId") ?: 0L
 
-    private val current = workouts.inProgressForSession(sessionId)
+    // Prima si chiudono le sedute dimenticate: altrimenti i blocchi della volta scorsa risulterebbero già fatti.
+    private val current = flow {
+        workouts.closeStale()
+        emitAll(workouts.inProgressForSession(sessionId))
+    }
     private val done = current.flatMapLatest { w -> w?.let { completedBlockIds(it.id) } ?: flowOf(emptySet()) }
     private val other = workouts.inProgress().map { w -> w?.takeIf { it.sourceSessionId != sessionId } }
 
@@ -94,6 +100,18 @@ class SessionViewModel @Inject constructor(
         )
         return workoutId
     }
+
+    /** Un timer di questa seduta sta ancora scorrendo: terminarla lo fermerebbe. */
+    fun isRunningHere(): Boolean = controller.isInProgress() && isTimerOfThisWorkout()
+
+    private fun isTimerOfThisWorkout() = controller.state.value?.workoutId?.let { it == state.value.workoutId } == true
+
+    /** Prima di terminare la seduta: il suo timer non deve più scrivere sulla registrazione. */
+    fun stopTimer() {
+        if (isTimerOfThisWorkout()) controller.stop()
+    }
+
+    fun hasTimerInProgress(): Boolean = controller.isInProgress()
 
     fun closeOther() {
         val o = state.value.otherInProgress ?: return

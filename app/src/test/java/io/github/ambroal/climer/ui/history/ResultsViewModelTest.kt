@@ -81,4 +81,18 @@ class ResultsViewModelTest : DbTestBase() {
         assertEquals(5_000L, workout?.endedAt)
         assertNull(workouts.inProgress().first())
     }
+
+    @Test
+    fun `aprire i risultati non cancella nulla, salvarli toglie i tentativi abbandonati`() = runTest {
+        val (_, w) = vm()
+        db.workoutDao().insertBlockLogs(
+            listOf(BlockLogEntity(workoutId = w, sourceBlockId = 1, position = 2, blockName = "Round", plannedReps = 90))
+        )
+        val vm = ResultsViewModel(SavedStateHandle(mapOf("workoutId" to w)), workouts)
+        vm.state.first { it.loaded }
+        assertEquals(3, db.workoutDao().getBlockLogs(w).size)
+        vm.save()
+        vm.state.first { it.saved }
+        assertEquals(2, db.workoutDao().getBlockLogs(w).size)
+    }
 }

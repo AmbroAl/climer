@@ -33,6 +33,7 @@ data class RunningUiState(
     val currentIndex: Int = 0,
     val savedTimerId: Long? = null,
     val workoutId: Long? = null,
+    val blockId: Long? = null,
     /** "2/4" quando si sta eseguendo una seduta intera. */
     val blockLabel: String? = null,
     val nextBlockName: String? = null,
@@ -79,6 +80,7 @@ fun toRunningUiState(ui: RunningUi?, settings: AppSettings): RunningUiState {
         currentIndex = snap.phaseIndex,
         savedTimerId = ui.savedTimerId,
         workoutId = ui.workoutId,
+        blockId = ui.blockId,
         blockLabel = if (ui.blockCount > 1) "${ui.blockNumber}/${ui.blockCount}" else null,
         nextBlockName = ui.nextBlockName,
         config = ui.config,

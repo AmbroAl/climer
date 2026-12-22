@@ -98,6 +98,8 @@ fun RunningScreen(onExit: () -> Unit, onEditSounds: () -> Unit, viewModel: Runni
             onExit()
         }
     }
+    // Se il sistema ha chiuso l'app a timer finito, al ritorno qui non c'è nulla da mostrare.
+    LaunchedEffect(Unit) { if (!viewModel.restore()) onExit() }
     if (!state.active) return
 
     ScreenSettingsEffect(keepScreenOn = state.settings.keepScreenOn, allowRotation = state.settings.allowRotation)
@@ -107,14 +109,19 @@ fun RunningScreen(onExit: () -> Unit, onEditSounds: () -> Unit, viewModel: Runni
     var confirmRestart by rememberSaveable { mutableStateOf(false) }
     var showIntervals by rememberSaveable { mutableStateOf(false) }
     var showEditor by rememberSaveable { mutableStateOf(false) }
+    var editorBlockId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val openEditor = {
+        editorBlockId = state.blockId
+        showEditor = true
+    }
     val scope = rememberCoroutineScope()
     // Indietro da un timer mai avviato lo chiude (lo stato a null fa uscire); altrimenti resta "in corso".
     BackHandler { scope.launch { if (!viewModel.discardIfUnstarted()) onExit() } }
-    val exit = {
+    val exit: () -> Unit = {
         if (state.isFinished) {
             viewModel.stop()
         } else {
-            confirmStop = true
+            scope.launch { if (!viewModel.discardIfUnstarted()) confirmStop = true }
         }
     }
 
@@ -126,7 +133,7 @@ fun RunningScreen(onExit: () -> Unit, onEditSounds: () -> Unit, viewModel: Runni
     if (isLandscape()) {
         // In orizzontale l'altezza è poca: fasce sottili sopra e sotto, il colore della fase a tutta larghezza in mezzo.
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-            LandscapeHeader(state, onClose = exit, onEditTimer = { showEditor = true }, onEditSounds = onEditSounds)
+            LandscapeHeader(state, onClose = exit, onEditTimer = openEditor, onEditSounds = onEditSounds)
             Box(Modifier.weight(1f).fillMaxWidth().background(phaseColor)) {
                 PhaseFlash(state.currentIndex, enabled = state.settings.screenFlash)
                 FittedPhaseClock(state, onPhase, Modifier.fillMaxSize())
@@ -135,7 +142,7 @@ fun RunningScreen(onExit: () -> Unit, onEditSounds: () -> Unit, viewModel: Runni
         }
     } else {
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-            Header(state, onClose = exit, onEditTimer = { showEditor = true }, onEditSounds = onEditSounds)
+            Header(state, onClose = exit, onEditTimer = openEditor, onEditSounds = onEditSounds)
             PhaseArea(state, phaseColor, onPhase, onShowIntervals, Modifier.weight(1f).fillMaxWidth())
             state.banner?.let { LoadBanner(it, state.exercise, state.equipment) }
             NextStrip(state)
@@ -143,8 +150,14 @@ fun RunningScreen(onExit: () -> Unit, onEditSounds: () -> Unit, viewModel: Runni
         }
     }
 
+    // La modifica vale per il blocco su cui è stata aperta: quando parte il successivo si chiude.
+    LaunchedEffect(state.blockId) { if (state.blockId != editorBlockId) showEditor = false }
     if (showEditor) {
-        ConfigEditorSheet(state.config, onApply = { scope.launch { viewModel.applyConfig(it) } }, onDismiss = { showEditor = false })
+        ConfigEditorSheet(
+            state.config,
+            onApply = { scope.launch { viewModel.applyConfig(it, editorBlockId) } },
+            onDismiss = { showEditor = false }
+        )
     }
     if (showIntervals) {
         IntervalsSheet(state.phases, state.currentIndex, state.settings, viewModel::skipTo) { showIntervals = false }

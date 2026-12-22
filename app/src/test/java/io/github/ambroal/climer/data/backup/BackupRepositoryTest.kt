@@ -112,4 +112,17 @@ class BackupRepositoryTest : DbTestBase() {
         val result = BackupRepository(db) { 0L }.import(ByteArrayInputStream("""{"version":99,"exportedAt":0}""".toByteArray()))
         assertEquals(ImportResult.Invalid, result)
     }
+
+    @Test
+    fun `il timer in corso si ferma solo se il file e valido`() = runTest {
+        populate(db)
+        val out = ByteArrayOutputStream()
+        val repo = BackupRepository(db) { 99L }
+        repo.export(out)
+        var stopped = 0
+        repo.import(ByteArrayInputStream("rotto".toByteArray())) { stopped++ }
+        assertEquals(0, stopped)
+        repo.import(ByteArrayInputStream(out.toByteArray())) { stopped++ }
+        assertEquals(1, stopped)
+    }
 }

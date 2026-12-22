@@ -15,6 +15,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -154,5 +155,84 @@ class WorkoutRepositoryTest : DbTestBase() {
         repo.finish(workout)
         assertEquals(WorkoutStatus.DONE, db.workoutDao().getWorkout(workout)?.status)
         assertNull(repo.inProgress().first())
+    }
+
+    private var now = 1_000L
+    private val timed by lazy { WorkoutRepository(db, settings) { now } }
+
+    @Test
+    fun `una seduta dimenticata aperta viene chiusa e se ne inizia una nuova`() = runTest {
+        val (session, _) = seed()
+        val old = timed.startWorkout(session)
+        now += 7 * 24 * 3_600_000L
+        val new = timed.startWorkout(session)
+        assertNotEquals(old, new)
+        assertEquals(WorkoutStatus.DONE, db.workoutDao().getWorkout(old)?.status)
+        assertEquals(new, repo.inProgress().first()?.id)
+    }
+
+    @Test
+    fun `una seduta a cavallo della mezzanotte resta la stessa`() = runTest {
+        val (session, _) = seed()
+        val old = timed.startWorkout(session)
+        now += 3 * 3_600_000L
+        assertEquals(old, timed.startWorkout(session))
+    }
+
+    @Test
+    fun `le sedute scadute si chiudono, quelle recenti no`() = runTest {
+        val (session, _) = seed()
+        val old = timed.startWorkout(session)
+        now += 3 * 3_600_000L
+        timed.closeStale()
+        assertEquals(old, repo.inProgress().first()?.id)
+        now += 10 * 3_600_000L
+        timed.closeStale()
+        assertNull(repo.inProgress().first())
+    }
+
+    @Test
+    fun `togliendo cicli la mano che non lavora piu sparisce dal previsto`() = runTest {
+        val (session, block) = seed()
+        val workout = repo.startWorkout(session)
+        val start = repo.startBlock(workout, block)
+        val ids = repo.updatePlannedReps(start.blockLogIds, start.config.copy(cycles = 1), start.context)
+        val rows = db.workoutDao().getBlockLogs(workout)
+        assertEquals(listOf(Side.RIGHT), rows.map { it.side })
+        assertEquals(listOf(30), rows.map { it.plannedReps })
+        assertEquals(rows.map { it.id }, ids)
+    }
+
+    @Test
+    fun `aggiungendo cicli compare anche la mano che si aggiunge, con il suo peso`() = runTest {
+        val (session, block) = seed()
+        val workout = repo.startWorkout(session)
+        val start = repo.startBlock(workout, block)
+        val one = repo.updatePlannedReps(start.blockLogIds, start.config.copy(cycles = 1), start.context)
+        val two = repo.updatePlannedReps(one, start.config.copy(cycles = 2), start.context)
+        val rows = db.workoutDao().getBlockLogs(workout)
+        assertEquals(listOf(Side.RIGHT, Side.LEFT), rows.map { it.side })
+        assertEquals(listOf(17.5, 16.5), rows.map { it.plannedKg })
+        assertEquals(listOf(30, 30), rows.map { it.plannedReps })
+        assertEquals(rows.map { it.id }, two)
+    }
+
+    @Test
+    fun `entrambe le mani contano tutte le ripetute anche dopo una modifica`() = runTest {
+        val (session, block) = seed(SideMode.BOTH)
+        val workout = repo.startWorkout(session)
+        val start = repo.startBlock(workout, block)
+        repo.updatePlannedReps(start.blockLogIds, start.config.copy(cycles = 2), start.context)
+        assertEquals(listOf(60, 60), db.workoutDao().getBlockLogs(workout).map { it.plannedReps })
+    }
+
+    @Test
+    fun `una mano gia completata non viene ricalcolata se i cicli la tolgono`() = runTest {
+        val (session, block) = seed()
+        val workout = repo.startWorkout(session)
+        val start = repo.startBlock(workout, block)
+        repo.markCompleted(start.blockLogIds)
+        repo.updatePlannedReps(start.blockLogIds, start.config.copy(cycles = 1), start.context)
+        assertEquals(listOf(30, 90), db.workoutDao().getBlockLogs(workout).map { it.plannedReps })
     }
 }

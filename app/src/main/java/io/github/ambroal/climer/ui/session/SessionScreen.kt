@@ -54,6 +54,7 @@ import io.github.ambroal.climer.ui.components.AppTopBar
 import io.github.ambroal.climer.ui.components.ConfirmDialog
 import io.github.ambroal.climer.ui.components.MenuAction
 import io.github.ambroal.climer.ui.components.OverflowMenu
+import io.github.ambroal.climer.ui.components.ReplaceTimerDialog
 import io.github.ambroal.climer.ui.programs.loadSummary
 import io.github.ambroal.climer.ui.programs.sideModeLabel
 import kotlinx.coroutines.launch
@@ -83,6 +84,16 @@ fun SessionScreen(
     }
     var toDelete by remember { mutableStateOf<BlockWithLoad?>(null) }
     var confirmRestart by remember { mutableStateOf(false) }
+    var confirmFinish by remember { mutableStateOf(false) }
+    // Ciò che si stava avviando mentre un altro timer è in corso: parte solo dopo la conferma.
+    var toReplace by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val startOrAsk = { start: () -> Unit -> if (viewModel.hasTimerInProgress()) toReplace = start else start() }
+    val finish = {
+        state.workoutId?.let {
+            viewModel.stopTimer()
+            onFinish(it)
+        }
+    }
     val session = state.session
     Scaffold(
         topBar = { AppTopBar(session?.name.orEmpty(), onBack = onBack) },
@@ -103,7 +114,9 @@ fun SessionScreen(
                         Icon(Icons.Default.Replay, contentDescription = null)
                         Text(stringResource(R.string.restart_session), Modifier.padding(start = 8.dp))
                     }
-                    Button(onClick = { onFinish(workoutId) }, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = {
+                        if (viewModel.isRunningHere()) confirmFinish = true else finish()
+                    }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.finish_session))
                     }
                 }
@@ -133,7 +146,7 @@ fun SessionScreen(
                         state.blocks.any { it.block.id in state.doneBlockIds } && state.blocks.any { it.block.id !in state.doneBlockIds }
                     Button(
                         onClick = {
-                            scope.launch { if (viewModel.startSession() != null) onBlockStarted() }
+                            startOrAsk { scope.launch { if (viewModel.startSession() != null) onBlockStarted() } }
                         },
                         modifier = Modifier.fillMaxWidth().height(56.dp)
                     ) {
@@ -163,9 +176,11 @@ fun SessionScreen(
                         ),
                         done = row.block.id in state.doneBlockIds,
                         onStart = {
-                            scope.launch {
-                                viewModel.startBlock(row.block.id)
-                                onBlockStarted()
+                            startOrAsk {
+                                scope.launch {
+                                    viewModel.startBlock(row.block.id)
+                                    onBlockStarted()
+                                }
                             }
                         },
                         menu = buildList {
@@ -181,6 +196,16 @@ fun SessionScreen(
                 }
             }
         }
+    }
+    toReplace?.let { start -> ReplaceTimerDialog(start) { toReplace = null } }
+    if (confirmFinish) {
+        ConfirmDialog(
+            stringResource(R.string.finish_running_title),
+            stringResource(R.string.finish_running_text),
+            stringResource(R.string.finish_session),
+            { finish() },
+            { confirmFinish = false }
+        )
     }
     if (confirmRestart) {
         ConfirmDialog(

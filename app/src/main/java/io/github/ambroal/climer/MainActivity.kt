@@ -26,7 +26,8 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
-        handle(intent)
+        // Dopo una rotazione l'intent è ancora quello della notifica: riaprirebbe il timer da qualunque schermata.
+        if (savedInstanceState == null) handle(intent)
         setContent {
             TimerAppTheme {
                 AppNavHost(openRunningRequests = openRunning.receiveAsFlow())

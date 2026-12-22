@@ -58,7 +58,7 @@ class RunningViewModelTest : DbTestBase() {
         val controller = controller()
         controller.start(ActiveRun("TEST", IntervalConfig(), TimerRunState(), savedTimerId = id), autoStart = false)
         val newConfig = IntervalConfig(5, 20, 10, 4, 2, 60, 0)
-        vm(controller).applyConfig(newConfig)
+        vm(controller).applyConfig(newConfig, openedOnBlock = null)
         assertEquals(newConfig, timers.get(id)?.config)
         assertEquals(newConfig, controller.state.value?.config)
     }
@@ -79,7 +79,7 @@ class RunningViewModelTest : DbTestBase() {
         val controller = controller()
         controller.start(workouts.startBlock(workout, blockId).toActiveRun(workout), autoStart = false)
         val newConfig = IntervalConfig(10, 7, 3, 20, 4, 10, 0)
-        vm(controller).applyConfig(newConfig)
+        vm(controller).applyConfig(newConfig, blockId)
         assertEquals(newConfig, programs.getBlock(blockId)?.config)
         assertEquals(listOf(40, 40), db.workoutDao().getBlockLogs(workout).map { it.plannedReps })
     }
@@ -103,5 +103,42 @@ class RunningViewModelTest : DbTestBase() {
         controller.togglePause()
         assertEquals(false, vm(controller).discardIfUnstarted())
         assertNotNull(controller.state.value)
+    }
+
+    @Test
+    fun `una modifica aperta sul blocco precedente non tocca quello nuovo`() = runTest {
+        val session = programs.addSession(programs.saveProgram(ProgramEntity(name = "P")), "S")
+        val config = IntervalConfig(0, 30, 0, 1, 1, 0, 0)
+        val first = programs.saveBlock(BlockEntity(sessionId = session, position = 0, name = "A", config = IntervalConfig()))
+        val second = programs.saveBlock(BlockEntity(sessionId = session, position = 0, name = "B", config = config))
+        val workout = workouts.startWorkout(session)
+        val controller = controller()
+        controller.start(workouts.startBlock(workout, second).toActiveRun(workout))
+        vm(controller).applyConfig(IntervalConfig(5, 7, 3, 30, 1, 0, 0), openedOnBlock = first)
+        assertEquals(config, programs.getBlock(second)?.config)
+        assertEquals(config, controller.state.value?.config)
+    }
+
+    @Test
+    fun `se i cicli tolgono una mano a fine blocco si segnano solo le righe rimaste`() = runTest {
+        val session = programs.addSession(programs.saveProgram(ProgramEntity(name = "P")), "S")
+        val config = IntervalConfig(0, 7, 3, 10, 2, 10, 0)
+        val block = programs.saveBlock(
+            BlockEntity(sessionId = session, position = 0, name = "A", sideMode = SideMode.ALTERNATE_RIGHT_FIRST, config = config)
+        )
+        val workout = workouts.startWorkout(session)
+        val controller = controller()
+        controller.start(workouts.startBlock(workout, block).toActiveRun(workout))
+        vm(controller).applyConfig(config.copy(cycles = 1), block)
+        assertEquals(1, controller.state.value?.blockLogIds?.size)
+        assertEquals(db.workoutDao().getBlockLogs(workout).map { it.id }, controller.state.value?.blockLogIds)
+    }
+
+    @Test
+    fun `senza timer da ripristinare la schermata va chiusa`() = runTest {
+        val controller = controller()
+        assertEquals(false, vm(controller).restore())
+        controller.start(ActiveRun("TEST", IntervalConfig(), TimerRunState()))
+        assertEquals(true, vm(controller).restore())
     }
 }

@@ -29,6 +29,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.ambroal.climer.R
 import io.github.ambroal.climer.data.backup.BackupRepository
 import io.github.ambroal.climer.data.backup.ImportResult
+import io.github.ambroal.climer.timer.TimerController
 import io.github.ambroal.climer.ui.components.ConfirmDialog
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -41,22 +42,26 @@ import kotlinx.coroutines.launch
 enum class BackupMessage { EXPORTED, EXPORT_FAILED, IMPORTED, IMPORT_INVALID }
 
 @HiltViewModel
-class BackupViewModel @Inject constructor(private val repo: BackupRepository, @param:ApplicationContext private val context: Context) :
-    ViewModel() {
+class BackupViewModel @Inject constructor(
+    private val repo: BackupRepository,
+    private val controller: TimerController,
+    @param:ApplicationContext private val context: Context
+) : ViewModel() {
     private val _message = MutableStateFlow<BackupMessage?>(null)
     val message: StateFlow<BackupMessage?> = _message.asStateFlow()
 
     fun export(uri: Uri) {
         viewModelScope.launch {
             _message.value = runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { repo.export(it) } ?: error("stream")
+                // "wt" svuota il file prima di scrivere: sopra un backup più lungo resterebbe la coda di quello vecchio.
+                context.contentResolver.openOutputStream(uri, "wt")?.use { repo.export(it) } ?: error("stream")
             }.fold({ BackupMessage.EXPORTED }, { BackupMessage.EXPORT_FAILED })
         }
     }
 
     fun import(uri: Uri) {
         viewModelScope.launch {
-            val result = runCatching { context.contentResolver.openInputStream(uri)?.use { repo.import(it) } }.getOrNull()
+            val result = runCatching { context.contentResolver.openInputStream(uri)?.use { repo.import(it, controller::stop) } }.getOrNull()
             _message.value = if (result is ImportResult.Success) BackupMessage.IMPORTED else BackupMessage.IMPORT_INVALID
         }
     }

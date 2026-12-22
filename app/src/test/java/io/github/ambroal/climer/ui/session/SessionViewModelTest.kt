@@ -6,6 +6,7 @@ import io.github.ambroal.climer.data.db.DbTestBase
 import io.github.ambroal.climer.data.db.entity.BlockEntity
 import io.github.ambroal.climer.data.db.entity.MeasureTypeEntity
 import io.github.ambroal.climer.data.db.entity.ProgramEntity
+import io.github.ambroal.climer.data.db.entity.WorkoutStatus
 import io.github.ambroal.climer.data.repo.FakeSettingsRepository
 import io.github.ambroal.climer.data.repo.ProgramRepository
 import io.github.ambroal.climer.data.repo.WorkoutRepository
@@ -16,6 +17,7 @@ import io.github.ambroal.climer.timer.ActiveRun
 import io.github.ambroal.climer.timer.ActiveRunStore
 import io.github.ambroal.climer.timer.FakeClock
 import io.github.ambroal.climer.timer.TimerController
+import io.github.ambroal.climer.timer.TimerRunState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -141,5 +143,38 @@ class SessionViewModelTest : DbTestBase() {
         vm.startBlock(a)
         assertNotNull(controller.state.value)
         assertEquals(null, controller.state.value?.current?.kg)
+    }
+
+    @Test
+    fun `terminando la seduta si sa se il suo timer corre ancora`() = runTest {
+        val (session, a, _) = seed()
+        val controller = controller()
+        val vm = SessionViewModel(SavedStateHandle(mapOf("sessionId" to session)), programs, workouts, controller)
+        vm.startBlock(a)
+        vm.state.first { it.workoutId != null }
+        assertEquals(false, vm.isRunningHere())
+        controller.togglePause()
+        assertEquals(true, vm.isRunningHere())
+        vm.stopTimer()
+        assertEquals(false, vm.isRunningHere())
+    }
+
+    @Test
+    fun `il timer di un altra seduta non conta`() = runTest {
+        val (session, _, _) = seed()
+        val controller = controller()
+        val vm = SessionViewModel(SavedStateHandle(mapOf("sessionId" to session)), programs, workouts, controller)
+        controller.start(ActiveRun("Altro", IntervalConfig(), TimerRunState()))
+        assertEquals(false, vm.isRunningHere())
+        assertEquals(true, vm.hasTimerInProgress())
+    }
+
+    @Test
+    fun `aprendo la seduta quella dimenticata la settimana prima viene chiusa`() = runTest {
+        val (session, _, _) = seed()
+        val old = WorkoutRepository(db, settings) { -7 * 24 * 3_600_000L }.startWorkout(session)
+        val vm = SessionViewModel(SavedStateHandle(mapOf("sessionId" to session)), programs, workouts, controller())
+        assertNull(vm.state.first { !it.loading }.workoutId)
+        assertEquals(WorkoutStatus.DONE, db.workoutDao().getWorkout(old)?.status)
     }
 }

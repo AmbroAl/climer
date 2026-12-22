@@ -29,7 +29,6 @@ class ResultsViewModel @Inject constructor(savedStateHandle: SavedStateHandle, p
 
     init {
         viewModelScope.launch {
-            workouts.pruneAbandoned(workoutId)
             val workout = workouts.getWorkout(workoutId)
             _state.value = ResultsUiState(workout, workout?.note.orEmpty(), loaded = true)
         }
@@ -41,6 +40,7 @@ class ResultsViewModel @Inject constructor(savedStateHandle: SavedStateHandle, p
         if (!_state.value.loaded) return
         val note = _state.value.note.trim()
         viewModelScope.launch {
+            workouts.pruneAbandoned(workoutId)
             workouts.saveNote(workoutId, note)
             workouts.finish(workoutId)
             _state.update { it.copy(saved = true) }

@@ -191,7 +191,7 @@
     <string name="import_done">Dati importati.</string>
     <string name="import_invalid">File non valido: nessun dato è stato modificato.</string>
     <string name="import_confirm_title">Importare i dati?</string>
-    <string name="import_confirm_text">Tutti i timer, programmi, massimali e lo storico attuali verranno sostituiti dal contenuto del file.</string>
+    <string name="import_confirm_text">Tutti i timer, programmi, massimali e lo storico attuali verranno sostituiti dal contenuto del file. Un timer in corso verrà fermato.</string>
     <string name="attachment_missing">Documento non trovato su questo telefono: allegalo di nuovo.</string>
     <string name="timer_running_back">Timer in corso · tocca per tornare</string>
     <string name="restart_block">Riavvia</string>
@@ -228,6 +228,9 @@
     <string name="alert_voice">Voce</string>
     <string name="alert_color">Colore</string>
     <string name="replace_timer_title">C\'è un timer in corso</string>
-    <string name="replace_timer_text">Avviando il cronometro il timer in corso verrà fermato.</string>
+    <string name="replace_timer_text">Se continui verrà fermato.</string>
+    <string name="replace_timer_confirm">Ferma e continua</string>
+    <string name="finish_running_title">Terminare la seduta?</string>
+    <string name="finish_running_text">Il timer è ancora in corso: verrà fermato e il blocco non risulterà completato.</string>
     <string name="stopwatch_running_back">Cronometro in corso · tocca per tornare</string>
 </resources>

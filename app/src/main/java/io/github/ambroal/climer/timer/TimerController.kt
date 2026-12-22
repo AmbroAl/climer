@@ -182,6 +182,21 @@ class TimerController @Inject constructor(
         return everStarted || e.runState.runningSinceMs != null || e.runState.elapsedBeforeMs > 0
     }
 
+    /** C'è qualcosa da perdere avviando altro: un timer partito e non finito. */
+    @Synchronized
+    fun isInProgress(): Boolean {
+        val ui = _state.value ?: return false
+        return if (ui.snapshot.isFinished) ui.nextBlockName != null else hasStarted()
+    }
+
+    /** Le righe dello storico da segnare a fine blocco, se una modifica le ha cambiate. */
+    @Synchronized
+    fun setBlockLogIds(blockId: Long, ids: List<Long>) {
+        // Durante il salvataggio può essere partito il blocco successivo: le sue righe sono altre.
+        run = run?.takeIf { it.blockId == blockId }?.copy(blockLogIds = ids) ?: return
+        afterChange()
+    }
+
     @Synchronized
     fun stop() {
         generation++

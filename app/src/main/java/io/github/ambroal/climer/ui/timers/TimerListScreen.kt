@@ -35,6 +35,7 @@ import io.github.ambroal.climer.ui.components.AppTopBar
 import io.github.ambroal.climer.ui.components.ConfirmDialog
 import io.github.ambroal.climer.ui.components.ListCard
 import io.github.ambroal.climer.ui.components.MenuAction
+import io.github.ambroal.climer.ui.components.ReplaceTimerDialog
 
 @Composable
 fun TimerListScreen(
@@ -46,6 +47,11 @@ fun TimerListScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var toDelete by remember { mutableStateOf<SavedTimerEntity?>(null) }
+    var toReplace by remember { mutableStateOf<SavedTimerEntity?>(null) }
+    val start = { timer: SavedTimerEntity ->
+        viewModel.start(timer)
+        onStarted()
+    }
     Scaffold(
         topBar = {
             AppTopBar(stringResource(R.string.my_timers)) {
@@ -75,10 +81,7 @@ fun TimerListScreen(
                     title = row.timer.name,
                     accent = Color(row.timer.colorArgb),
                     leading = formatClock(row.totalMs),
-                    onClick = {
-                        viewModel.start(row.timer)
-                        onStarted()
-                    },
+                    onClick = { if (viewModel.hasTimerInProgress()) toReplace = row.timer else start(row.timer) },
                     menu = listOf(
                         MenuAction(stringResource(R.string.edit)) { onEdit(row.timer.id) },
                         MenuAction(stringResource(R.string.duplicate)) { viewModel.duplicate(row.timer.id) },
@@ -88,6 +91,7 @@ fun TimerListScreen(
             }
         }
     }
+    toReplace?.let { timer -> ReplaceTimerDialog({ start(timer) }, { toReplace = null }) }
     toDelete?.let { timer ->
         ConfirmDialog(
             title = stringResource(R.string.delete_timer_title),

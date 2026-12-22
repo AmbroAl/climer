@@ -40,12 +40,16 @@ class BackupRepository @Inject constructor(private val db: AppDatabase, private 
         }
     }
 
-    /** Sostituisce tutti i dati in un'unica transazione; se il file non è valido non tocca nulla. */
-    suspend fun import(input: InputStream): ImportResult {
+    /**
+     * Sostituisce tutti i dati in un'unica transazione; se il file non è valido non tocca nulla.
+     * [beforeReplace] ferma il timer in corso: le righe a cui si riferisce stanno per sparire.
+     */
+    suspend fun import(input: InputStream, beforeReplace: () -> Unit = {}): ImportResult {
         val data = withContext(Dispatchers.IO) {
             runCatching { json.decodeFromString(BackupData.serializer(), input.readBytes().toString(Charsets.UTF_8)) }.getOrNull()
         }
         if (data == null || data.version != BACKUP_VERSION) return ImportResult.Invalid
+        beforeReplace()
         return runCatching {
             db.withTransaction {
                 // Le FK in cascata svuotano sedute, blocchi, misure e righe di log.

@@ -59,7 +59,7 @@ class StopwatchViewModel @Inject constructor(private val controller: TimerContro
     fun toggle() {
         when {
             isStopwatch -> controller.togglePause()
-            controller.state.value != null -> confirm.value = true
+            controller.isInProgress() -> confirm.value = true
             else -> startNew()
         }
     }

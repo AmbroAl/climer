@@ -388,7 +388,8 @@ class TimerControllerTest {
     @Test
     fun `stop durante il passaggio di blocco non fa partire il successivo`() = runTest {
         val writing = CompletableDeferred<Unit>()
-        val c = TimerController(clock, store, { }, { writing.await() }, { _, _ -> }, backgroundScope, { _, _ -> blockRun("Dopo", listOf(2)) })
+        val c =
+            TimerController(clock, store, { }, { writing.await() }, { _, _ -> }, backgroundScope, { _, _ -> blockRun("Dopo", listOf(2)) })
         c.start(short.copy(workoutId = 1, queue = listOf(QueuedBlock(2, "Dopo"))))
         clock.now += 30_000
         c.tick()
@@ -426,5 +427,40 @@ class TimerControllerTest {
         assertNull(c.state.value?.nextBlockName)
         assertEquals(Cue.Finished, heard.last())
         assertNull(store.run)
+    }
+
+    @Test
+    fun `in corso vuol dire partito e non finito`() = runTest {
+        val c = controller()
+        assertEquals(false, c.isInProgress())
+        c.start(short, autoStart = false)
+        assertEquals(false, c.isInProgress())
+        c.togglePause()
+        assertEquals(true, c.isInProgress())
+        c.togglePause()
+        assertEquals(true, c.isInProgress())
+        c.togglePause()
+        clock.now += 30_000
+        c.tick()
+        assertEquals(false, c.isInProgress())
+    }
+
+    @Test
+    fun `tra un blocco e il successivo la seduta e ancora in corso`() = runTest {
+        val c = TimerController(clock, store, { }, { CompletableDeferred<Unit>().await() }, { _, _ -> }, backgroundScope)
+        c.start(short.copy(workoutId = 1, queue = listOf(QueuedBlock(2, "Dopo"))))
+        clock.now += 30_000
+        c.tick()
+        assertEquals(true, c.isInProgress())
+    }
+
+    @Test
+    fun `le righe dello storico di un altro blocco non finiscono su quello in corso`() = runTest {
+        val c = controller()
+        c.start(short.copy(blockId = 2, blockLogIds = listOf(20)))
+        c.setBlockLogIds(blockId = 1, ids = listOf(10))
+        assertEquals(listOf(20L), c.state.value?.blockLogIds)
+        c.setBlockLogIds(blockId = 2, ids = listOf(21))
+        assertEquals(listOf(21L), c.state.value?.blockLogIds)
     }
 }

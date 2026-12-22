@@ -21,6 +21,9 @@ import kotlinx.coroutines.flow.first
 
 data class BlockStart(val blockLogIds: List<Long>, val config: IntervalConfig, val context: BlockRunContext, val blockId: Long)
 
+/** Oltre questo tempo una seduta ancora aperta è stata dimenticata: non si riprende. */
+private const val STALE_AFTER_MS = 12 * 60 * 60 * 1_000L
+
 class WorkoutRepository @Inject constructor(
     private val db: AppDatabase,
     private val settings: SettingsRepository,
@@ -31,6 +34,7 @@ class WorkoutRepository @Inject constructor(
     private val measures = db.measureDao()
 
     suspend fun startWorkout(sessionId: Long): Long = db.withTransaction {
+        closeStale()
         dao.findInProgressForSession(sessionId)?.let { return@withTransaction it.id }
         val session = requireNotNull(programs.getSession(sessionId)) { "Seduta $sessionId inesistente" }
         val program = programs.getProgram(session.programId)
@@ -62,7 +66,7 @@ class WorkoutRepository @Inject constructor(
         } else {
             block.sideMode.cyclesPerSide(config.cycles)
         }
-        val basePosition = dao.getBlockLogs(workoutId).size
+        val basePosition = dao.getBlockLogs(workoutId).maxOfOrNull { it.position + 1 } ?: 0
         fun row(index: Int, side: Side?, kg: Double?, cycles: Int) = BlockLogEntity(
             workoutId = workoutId,
             sourceBlockId = block.id,
@@ -102,11 +106,38 @@ class WorkoutRepository @Inject constructor(
 
     suspend fun pruneAbandoned(workoutId: Long) = dao.deleteAbandonedOfCompleted(workoutId)
 
-    /** Dopo una modifica del timer: le ripetute previste seguono round e cicli nuovi. */
-    suspend fun updatePlannedReps(blockLogIds: List<Long>, config: IntervalConfig, sideMode: SideMode) = db.withTransaction {
-        val perSide = sideMode.cyclesPerSide(config.cycles)
-        val rows = dao.getBlockLogsByIds(blockLogIds)
-        dao.updateBlockLogs(rows.map { it.copy(plannedReps = config.rounds * (it.side?.let { s -> perSide[s] } ?: config.cycles)) })
+    /**
+     * Dopo una modifica del timer: le ripetute previste seguono round e cicli nuovi, e una mano compare o sparisce
+     * se i cicli la aggiungono o la tolgono. Ritorna le righe del blocco aggiornate.
+     */
+    suspend fun updatePlannedReps(blockLogIds: List<Long>, config: IntervalConfig, context: BlockRunContext): List<Long> =
+        db.withTransaction {
+            val perSide = context.sideMode.cyclesPerSide(config.cycles)
+            val rows = dao.getBlockLogsByIds(blockLogIds)
+            // Vuoto = la mano non dipende dai cicli ("Entrambe" o nessuna): ogni riga conta tutte le ripetute.
+            val (used, unused) = rows.partition { perSide.isEmpty() || it.side in perSide }
+            val (done, abandoned) = unused.partition { it.completed }
+            dao.deleteBlockLogs(abandoned.map { it.id })
+            dao.updateBlockLogs(used.map { it.copy(plannedReps = config.rounds * (perSide[it.side] ?: config.cycles)) })
+            val template = rows.lastOrNull() ?: return@withTransaction blockLogIds
+            val added = (perSide - rows.mapNotNull { it.side }.toSet()).entries.mapIndexed { i, (side, cycles) ->
+                template.copy(
+                    id = 0,
+                    side = side,
+                    position = template.position + i + 1,
+                    plannedKg = if (side == Side.RIGHT) context.kgRight else context.kgLeft,
+                    plannedReps = config.rounds * cycles,
+                    completed = false
+                )
+            }
+            (used + done).map { it.id } + dao.insertBlockLogs(added)
+        }
+
+    /** Chiude le sedute dimenticate aperte, così la volta dopo se ne registra una nuova. */
+    suspend fun closeStale() = db.withTransaction {
+        dao.allWorkouts()
+            .filter { it.status == WorkoutStatus.IN_PROGRESS && clock.nowMs() - it.startedAt > STALE_AFTER_MS }
+            .forEach { finish(it.id) }
     }
 
     suspend fun markCompleted(blockLogIds: List<Long>) {

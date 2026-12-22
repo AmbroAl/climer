@@ -72,6 +72,7 @@ import io.github.ambroal.climer.domain.format.formatStopwatch
 import io.github.ambroal.climer.ui.components.ConfirmDialog
 import io.github.ambroal.climer.ui.components.DurationPickerDialog
 import io.github.ambroal.climer.ui.components.NotificationPermissionRequest
+import io.github.ambroal.climer.ui.components.ReplaceTimerDialog
 import io.github.ambroal.climer.ui.components.fittingFontSize
 import io.github.ambroal.climer.ui.components.isLandscape
 import io.github.ambroal.climer.ui.theme.Palette
@@ -141,13 +142,7 @@ fun StopwatchScreen(onOpenSettings: () -> Unit, viewModel: StopwatchViewModel = 
         ) { confirmClose = false }
     }
     if (state.confirmReplace) {
-        ConfirmDialog(
-            stringResource(R.string.replace_timer_title),
-            stringResource(R.string.replace_timer_text),
-            stringResource(R.string.start),
-            viewModel::confirmReplace,
-            viewModel::dismissReplace
-        )
+        ReplaceTimerDialog(viewModel::confirmReplace, viewModel::dismissReplace)
     }
 }
 

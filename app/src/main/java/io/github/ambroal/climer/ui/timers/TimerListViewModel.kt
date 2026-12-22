@@ -36,6 +36,8 @@ class TimerListViewModel @Inject constructor(
         .map { list -> TimerListUiState(loading = false, timers = list.map { TimerRow(it, it.config.totalDurationMs()) }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimerListUiState())
 
+    fun hasTimerInProgress(): Boolean = controller.isInProgress()
+
     fun start(timer: SavedTimerEntity) {
         startSavedTimer(controller, timer, autoStart = false)
         viewModelScope.launch { settings.update { it.copy(lastTimerId = timer.id) } }

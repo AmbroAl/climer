@@ -28,6 +28,12 @@ class RunningViewModel @Inject constructor(
     val state: StateFlow<RunningUiState> = combine(controller.state, settings.settings, ::toRunningUiState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), toRunningUiState(controller.state.value, AppSettings()))
 
+    /** True se c'è un timer da mostrare, anche dopo che il sistema ha chiuso l'app. */
+    suspend fun restore(): Boolean {
+        controller.restoreIfAny()
+        return controller.state.value != null
+    }
+
     fun togglePause() = controller.togglePause()
 
     fun skipTo(index: Int) = controller.skipTo(index)
@@ -48,16 +54,20 @@ class RunningViewModel @Inject constructor(
         return true
     }
 
-    /** Applica la modifica al timer in corso e la salva nel timer o nel blocco di origine. */
-    suspend fun applyConfig(config: IntervalConfig) {
+    /**
+     * Applica la modifica al timer in corso e la salva nel timer o nel blocco di origine.
+     * [openedOnBlock] è il blocco su cui è stata aperta: se intanto è partito il successivo non si applica.
+     */
+    suspend fun applyConfig(config: IntervalConfig, openedOnBlock: Long?) {
         val ui = controller.state.value ?: return
+        if (ui.blockId != openedOnBlock) return
         val clean = config.sanitized()
         controller.updateConfig(clean)
         ui.savedTimerId?.let { id -> timers.get(id)?.let { timers.save(it.copy(config = clean)) } }
         ui.blockId?.let { id ->
             val block = programs.getBlock(id) ?: return@let
             programs.saveBlock(block.copy(config = clean))
-            workouts.updatePlannedReps(ui.blockLogIds, clean, block.sideMode)
+            ui.context?.let { controller.setBlockLogIds(id, workouts.updatePlannedReps(ui.blockLogIds, clean, it)) }
         }
     }
 }
