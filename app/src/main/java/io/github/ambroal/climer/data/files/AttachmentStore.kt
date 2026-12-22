@@ -5,10 +5,27 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import java.io.File
+import java.io.IOException
+import java.io.OutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** Scrive [name] in [dir] al posto di ciò che contiene; se la scrittura fallisce il contenuto di prima resta. */
+internal fun replaceContent(dir: File, name: String, write: (OutputStream) -> Unit): File {
+    val incoming = File(dir.parentFile, "${dir.name}.tmp")
+    try {
+        incoming.deleteRecursively()
+        incoming.mkdirs()
+        File(incoming, name).outputStream().use(write)
+        dir.deleteRecursively()
+        if (!incoming.renameTo(dir)) throw IOException("Impossibile sostituire ${dir.name}")
+    } finally {
+        incoming.deleteRecursively()
+    }
+    return File(dir, name)
+}
 
 data class Attachment(val path: String, val name: String, val mime: String?)
 
@@ -22,13 +39,9 @@ class AttachmentStore @Inject constructor(private val context: Context) {
         val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         } ?: "documento"
-        val dir = File(root, programId.toString()).apply {
-            deleteRecursively()
-            mkdirs()
-        }
-        val target = File(dir, name.replace(Regex("""[\\/:*?"<>|]"""), "_"))
-        resolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
-            ?: error("Impossibile leggere il documento")
+        val target = resolver.openInputStream(uri)?.use { input ->
+            replaceContent(File(root, programId.toString()), name.replace(Regex("""[\\/:*?"<>|]"""), "_")) { input.copyTo(it) }
+        } ?: error("Impossibile leggere il documento")
         Attachment(target.relativeTo(context.filesDir).path, name, resolver.getType(uri))
     }
 

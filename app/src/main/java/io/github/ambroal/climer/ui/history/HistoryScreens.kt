@@ -41,6 +41,7 @@ import io.github.ambroal.climer.domain.format.formatClock
 import io.github.ambroal.climer.domain.format.formatDate
 import io.github.ambroal.climer.domain.format.formatKg
 import io.github.ambroal.climer.domain.load.Side
+import io.github.ambroal.climer.domain.time.plausibleDurationMs
 import io.github.ambroal.climer.ui.components.AppTopBar
 import io.github.ambroal.climer.ui.components.ConfirmDialog
 import io.github.ambroal.climer.ui.components.ListCard
@@ -50,7 +51,7 @@ import java.time.ZoneId
 @Composable
 private fun workoutSubtitle(w: WorkoutLogEntity): String {
     val date = formatDate(Instant.ofEpochMilli(w.startedAt).atZone(ZoneId.systemDefault()).toLocalDate())
-    val duration = w.endedAt?.let { formatClock(it - w.startedAt) }
+    val duration = plausibleDurationMs(w.startedAt, w.endedAt)?.let(::formatClock)
     val status = if (w.status == WorkoutStatus.IN_PROGRESS) stringResource(R.string.workout_in_progress) else null
     return listOfNotNull(w.programName.ifBlank { null }, date, duration, status).joinToString(" · ")
 }

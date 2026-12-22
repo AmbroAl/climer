@@ -97,4 +97,28 @@ class ProgramRepositoryTest : DbTestBase() {
         repo.duplicateBlock(c)
         assertEquals(listOf("C", "A", "B", "C (copia)"), db.programDao().getBlocks(session).map { it.name })
     }
+
+    @Test
+    fun `dopo un eliminazione un blocco nuovo va in fondo`() = runTest {
+        val session = repo.addSession(repo.saveProgram(ProgramEntity(name = "P")), "S")
+        val a = block(session, 1, "A")
+        val b = block(session, 1, "B")
+        block(session, 1, "C")
+        repo.deleteBlock(a)
+        repo.deleteBlock(b)
+        block(session, 1, "D")
+        assertEquals(listOf("C", "D"), db.programDao().getBlocks(session).map { it.name })
+    }
+
+    @Test
+    fun `dopo un eliminazione una seduta nuova va in fondo`() = runTest {
+        val program = repo.saveProgram(ProgramEntity(name = "P"))
+        val a = repo.addSession(program, "A")
+        val b = repo.addSession(program, "B")
+        repo.addSession(program, "C")
+        repo.deleteSession(a)
+        repo.deleteSession(b)
+        repo.addSession(program, "D")
+        assertEquals(listOf("C", "D"), repo.observeSessions(program).first().map { it.name })
+    }
 }

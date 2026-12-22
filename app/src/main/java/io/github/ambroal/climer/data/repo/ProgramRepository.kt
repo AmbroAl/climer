@@ -72,7 +72,7 @@ class ProgramRepository @Inject constructor(private val db: AppDatabase, private
     fun observeSession(id: Long): Flow<SessionTemplateEntity?> = dao.observeSession(id)
 
     suspend fun addSession(programId: Long, name: String): Long = db.withTransaction {
-        val position = dao.allSessions().count { it.programId == programId }
+        val position = dao.allSessions().filter { it.programId == programId }.maxOfOrNull { it.position + 1 } ?: 0
         dao.upsertSession(SessionTemplateEntity(programId = programId, position = position, name = name))
     }
 
@@ -91,7 +91,8 @@ class ProgramRepository @Inject constructor(private val db: AppDatabase, private
 
     suspend fun saveBlock(block: BlockEntity): Long = db.withTransaction {
         if (block.id == 0L) {
-            dao.upsertBlock(block.copy(position = dao.getBlocks(block.sessionId).size))
+            // Dopo un'eliminazione le posizioni hanno dei buchi: contare i blocchi darebbe un posto già superato.
+            dao.upsertBlock(block.copy(position = dao.getBlocks(block.sessionId).maxOfOrNull { it.position + 1 } ?: 0))
         } else {
             dao.upsertBlock(block)
             block.id
