@@ -46,8 +46,7 @@ class TimerService : LifecycleService() {
                             NotificationKey(
                                 it.snapshot.phaseIndex,
                                 (it.snapshot.phaseRemainingMs + 999) / 1_000,
-                                it.snapshot.isRunning,
-                                it.snapshot.isFinished
+                                serviceModeFor(it)
                             )
                         }
                     }
@@ -58,14 +57,17 @@ class TimerService : LifecycleService() {
         return START_STICKY
     }
 
-    private data class NotificationKey(val phase: Int, val second: Long, val running: Boolean, val finished: Boolean)
+    private data class NotificationKey(val phase: Int, val second: Long, val mode: ServiceMode)
 
     private fun onState(key: NotificationKey?) {
-        if (key == null || key.finished) {
-            shutdown()
-            return
+        when (key?.mode ?: ServiceMode.STOP) {
+            ServiceMode.STOP -> {
+                shutdown()
+                return
+            }
+            ServiceMode.AWAKE -> acquireWakeLock()
+            ServiceMode.IDLE -> releaseWakeLock()
         }
-        if (key.running) acquireWakeLock() else releaseWakeLock()
         getSystemService(NotificationManager::class.java)
             .notify(TIMER_NOTIFICATION_ID, buildTimerNotification(this, controller.state.value))
     }

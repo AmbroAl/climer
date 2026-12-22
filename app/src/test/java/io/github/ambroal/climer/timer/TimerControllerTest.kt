@@ -4,6 +4,7 @@ import io.github.ambroal.climer.domain.interval.IntervalConfig
 import io.github.ambroal.climer.domain.load.BlockRunContext
 import io.github.ambroal.climer.domain.load.Side
 import io.github.ambroal.climer.domain.load.SideMode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -340,6 +341,90 @@ class TimerControllerTest {
         c.stop()
         runCurrent()
         assertNull(c.state.value)
+        assertNull(store.run)
+    }
+
+    private val short = ActiveRun("Corto", IntervalConfig(0, 30, 0, 1, 1, 0, 0), TimerRunState())
+
+    @Test
+    fun `il primo play annuncia la fase`() = runTest {
+        val heard = mutableListOf<Cue>()
+        val c = sessionController(heard) { _, _ -> null }
+        c.start(short, autoStart = false)
+        assertEquals(emptyList<Cue>(), heard)
+        c.togglePause()
+        assertEquals(PhaseType.WORK, (heard.single() as Cue.PhaseStarted).phase.type)
+    }
+
+    @Test
+    fun `riprendere dopo una pausa non ripete l annuncio`() = runTest {
+        val heard = mutableListOf<Cue>()
+        val c = sessionController(heard) { _, _ -> null }
+        c.start(short)
+        clock.now += 5_000
+        c.togglePause()
+        heard.clear()
+        c.togglePause()
+        assertEquals(emptyList<Cue>(), heard)
+    }
+
+    @Test
+    fun `dopo un salto indietro dalla fine anche la seconda fine viene gestita`() = runTest {
+        val c = controller()
+        c.start(short.copy(blockLogIds = listOf(7)))
+        clock.now += 30_000
+        c.tick()
+        runCurrent()
+        c.skipTo(0)
+        runCurrent()
+        assertEquals(true, c.state.value?.snapshot?.isRunning)
+        clock.now += 30_000
+        c.tick()
+        runCurrent()
+        assertNull(store.run)
+        assertEquals(listOf(7L, 7L), completed)
+    }
+
+    @Test
+    fun `stop durante il passaggio di blocco non fa partire il successivo`() = runTest {
+        val writing = CompletableDeferred<Unit>()
+        val c = TimerController(clock, store, { }, { writing.await() }, { _, _ -> }, backgroundScope, { _, _ -> blockRun("Dopo", listOf(2)) })
+        c.start(short.copy(workoutId = 1, queue = listOf(QueuedBlock(2, "Dopo"))))
+        clock.now += 30_000
+        c.tick()
+        runCurrent()
+        c.stop()
+        writing.complete(Unit)
+        runCurrent()
+        assertNull(c.state.value)
+        assertNull(store.run)
+    }
+
+    @Test
+    fun `un timer aperto durante il passaggio di blocco resta aperto e salvato`() = runTest {
+        val writing = CompletableDeferred<Unit>()
+        val c = TimerController(clock, store, { }, { writing.await() }, { _, _ -> }, backgroundScope)
+        c.start(short)
+        clock.now += 30_000
+        c.tick()
+        runCurrent()
+        c.start(run.copy(title = "Nuovo"))
+        writing.complete(Unit)
+        runCurrent()
+        assertEquals("Nuovo", c.state.value?.title)
+        assertEquals("Nuovo", store.run?.title)
+    }
+
+    @Test
+    fun `se i blocchi in coda non esistono piu la seduta finisce davvero`() = runTest {
+        val heard = mutableListOf<Cue>()
+        val c = sessionController(heard) { _, _ -> null }
+        c.start(short.copy(workoutId = 1, queue = listOf(QueuedBlock(2, "Sparito"))))
+        clock.now += 30_000
+        c.tick()
+        runCurrent()
+        assertNull(c.state.value?.nextBlockName)
+        assertEquals(Cue.Finished, heard.last())
         assertNull(store.run)
     }
 }

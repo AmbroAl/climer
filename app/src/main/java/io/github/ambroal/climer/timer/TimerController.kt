@@ -85,6 +85,10 @@ class TimerController @Inject constructor(
     // Basta essere partiti una volta: una pausa a 0 ms non rende "mai avviato" un timer.
     private var everStarted = false
 
+    // Cambia a ogni nuovo inizio o stop: ciò che segue un'attesa sul database vale solo se nel frattempo non è cambiata.
+    @Volatile
+    private var generation = 0
+
     @Synchronized
     fun start(newRun: ActiveRun, autoStart: Boolean = true) {
         attach(newRun.copy(bootCount = clock.bootCount()))
@@ -102,6 +106,9 @@ class TimerController @Inject constructor(
         if (e.runState.runningSinceMs != null) {
             e.pause()
         } else {
+            // Primo avvio: senza uno stato precedente la fase che inizia viene annunciata.
+            val snap = e.snapshot()
+            if (!everStarted && snap.phaseRemainingMs == snap.phase?.durationMs) previous = null
             e.start()
             everStarted = true
         }
@@ -110,7 +117,9 @@ class TimerController @Inject constructor(
 
     @Synchronized
     fun skipTo(index: Int) {
-        engine?.skipTo(index) ?: return
+        val e = engine ?: return
+        e.skipTo(index)
+        if (finishHandled && !e.snapshot().isFinished) reopen()
         afterChange()
     }
 
@@ -121,9 +130,15 @@ class TimerController @Inject constructor(
         e.skipTo(0)
         e.start()
         everStarted = true
-        finishHandled = false
+        reopen()
         previous = null
         afterChange()
+    }
+
+    /** Il timer torna a scorrere: la prossima fine andrà gestita di nuovo e quella in corso di gestione non vale più. */
+    private fun reopen() {
+        finishHandled = false
+        generation++
     }
 
     /** Applica una nuova configurazione al timer in corso, ripartendo dallo stesso tempo trascorso (limitato alla nuova durata). */
@@ -169,6 +184,7 @@ class TimerController @Inject constructor(
 
     @Synchronized
     fun stop() {
+        generation++
         loop?.cancel()
         cues.onRunningChanged(false)
         loop = null
@@ -214,30 +230,48 @@ class TimerController @Inject constructor(
             loop?.cancel()
             loop = null
             cues.onRunningChanged(false)
+            val finishedGeneration = generation
             scope.launch {
                 completion.markCompleted(current.blockLogIds)
-                if (!startNextBlock(current)) store.save(null)
+                if (generation == finishedGeneration) startNextBlock(current, finishedGeneration)
             }
         }
     }
 
-    private suspend fun startNextBlock(finished: ActiveRun): Boolean {
-        val workoutId = finished.workoutId ?: return false
-        finished.queue.forEachIndexed { i, queued ->
-            val next = nextBlock.startBlock(workoutId, queued.blockId) ?: return@forEachIndexed
-            start(
-                next.copy(
-                    queue = finished.queue.drop(i + 1),
-                    blockNumber = finished.blockNumber + i + 1,
-                    blockCount = finished.blockCount
+    /** Avvia il primo blocco in coda ancora esistente, oppure chiude la seduta. Non fa nulla se intanto l'utente ha fermato o avviato altro. */
+    private suspend fun startNextBlock(finished: ActiveRun, finishedGeneration: Int) {
+        val workoutId = finished.workoutId
+        if (workoutId != null) {
+            finished.queue.forEachIndexed { i, queued ->
+                val next = nextBlock.startBlock(workoutId, queued.blockId)
+                if (generation != finishedGeneration) return
+                if (next == null) return@forEachIndexed
+                start(
+                    next.copy(
+                        queue = finished.queue.drop(i + 1),
+                        blockNumber = finished.blockNumber + i + 1,
+                        blockCount = finished.blockCount
+                    )
                 )
-            )
-            return true
+                return
+            }
         }
-        return false
+        endSession(finished)
+        store.save(null)
+    }
+
+    /** Nessun blocco da avviare: senza coda il servizio può chiudersi, e "Fine" taciuto a fine blocco va detto ora. */
+    @Synchronized
+    private fun endSession(finished: ActiveRun) {
+        if (finished.queue.isEmpty()) return
+        run = run?.copy(queue = emptyList())
+        val ui = _state.value?.copy(nextBlockName = null) ?: return
+        _state.value = ui
+        cues.play(listOf(Cue.Finished), ui)
     }
 
     private fun attach(newRun: ActiveRun) {
+        generation++
         everStarted = false
         loop?.cancel()
         phases = if (newRun.mode == RunMode.STOPWATCH) stopwatchPhases() else buildPhases(newRun.config)
