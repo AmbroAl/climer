@@ -463,4 +463,20 @@ class TimerControllerTest {
         c.setBlockLogIds(blockId = 2, ids = listOf(21))
         assertEquals(listOf(21L), c.state.value?.blockLogIds)
     }
+
+    @Test
+    fun `salta fase passa alla successiva e non tocca il cronometro`() = runTest {
+        val c = controller()
+        c.start(run)
+        clock.now += 4_000
+        c.skipPhase()
+        assertEquals(1, c.state.value?.snapshot?.phaseIndex)
+        assertEquals(7_000L, c.state.value?.snapshot?.phaseRemainingMs)
+        c.start(ActiveRun("Cronometro", IntervalConfig(), TimerRunState(), mode = RunMode.STOPWATCH, alertEverySec = 60))
+        clock.now += 4_000
+        c.skipPhase()
+        c.tick()
+        assertEquals(4_000L, c.state.value?.elapsedMs)
+        assertEquals(60_000L, c.state.value?.alertEveryMs)
+    }
 }

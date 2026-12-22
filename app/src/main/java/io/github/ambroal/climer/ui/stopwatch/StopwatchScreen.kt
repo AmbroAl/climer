@@ -69,6 +69,7 @@ import io.github.ambroal.climer.R
 import io.github.ambroal.climer.data.settings.AppSettings
 import io.github.ambroal.climer.domain.format.formatClock
 import io.github.ambroal.climer.domain.format.formatStopwatch
+import io.github.ambroal.climer.timer.LapRow
 import io.github.ambroal.climer.ui.components.ConfirmDialog
 import io.github.ambroal.climer.ui.components.DurationPickerDialog
 import io.github.ambroal.climer.ui.components.NotificationPermissionRequest

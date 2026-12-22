@@ -35,7 +35,9 @@ data class RunningUi(
     val elapsedMs: Long = 0,
     val laps: List<Long> = emptyList(),
     /** Cronometro: avvisi già scattati (serve al cambio colore). */
-    val alertCount: Int = 0
+    val alertCount: Int = 0,
+    /** Cronometro: intervallo degli avvisi, 0 = nessuno. */
+    val alertEveryMs: Long = 0
 )
 
 fun interface ServiceLauncher {
@@ -121,6 +123,13 @@ class TimerController @Inject constructor(
         e.skipTo(index)
         if (finishHandled && !e.snapshot().isFinished) reopen()
         afterChange()
+    }
+
+    /** Passa alla fase successiva; il cronometro non ne ha. */
+    @Synchronized
+    fun skipPhase() {
+        val snap = engine?.snapshot() ?: return
+        if (run?.mode == RunMode.TIMER && !snap.isFinished) skipTo(snap.phaseIndex + 1)
     }
 
     /** Riporta il blocco a "Prepara" e lo fa ripartire, nella stessa seduta registrata. */
@@ -354,7 +363,8 @@ class TimerController @Inject constructor(
             mode = current.mode,
             elapsedMs = elapsedOf(snap),
             laps = current.laps,
-            alertCount = if (current.alertEverySec > 0) (elapsedOf(snap) / (current.alertEverySec * 1_000L)).toInt() else 0
+            alertCount = if (current.alertEverySec > 0) (elapsedOf(snap) / (current.alertEverySec * 1_000L)).toInt() else 0,
+            alertEveryMs = current.alertEverySec * 1_000L
         )
     }
 

@@ -7,9 +7,11 @@ import io.github.ambroal.climer.domain.interval.IntervalConfig
 import io.github.ambroal.climer.timer.ActiveRun
 import io.github.ambroal.climer.timer.ActiveRunStore
 import io.github.ambroal.climer.timer.FakeClock
+import io.github.ambroal.climer.timer.LapRow
 import io.github.ambroal.climer.timer.RunMode
 import io.github.ambroal.climer.timer.TimerController
 import io.github.ambroal.climer.timer.TimerRunState
+import io.github.ambroal.climer.timer.lapRows
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest

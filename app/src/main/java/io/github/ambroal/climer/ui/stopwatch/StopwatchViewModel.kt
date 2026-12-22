@@ -8,9 +8,11 @@ import io.github.ambroal.climer.data.settings.SettingsRepository
 import io.github.ambroal.climer.data.settings.stopwatchAlertEverySec
 import io.github.ambroal.climer.domain.interval.IntervalConfig
 import io.github.ambroal.climer.timer.ActiveRun
+import io.github.ambroal.climer.timer.LapRow
 import io.github.ambroal.climer.timer.RunMode
 import io.github.ambroal.climer.timer.TimerController
 import io.github.ambroal.climer.timer.TimerRunState
+import io.github.ambroal.climer.timer.lapRows
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,12 +20,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-data class LapRow(val number: Int, val splitMs: Long, val totalMs: Long)
-
-/** Giri dal più recente: per ognuno il tempo del giro e il totale. */
-fun lapRows(laps: List<Long>): List<LapRow> =
-    laps.mapIndexed { i, total -> LapRow(i + 1, total - (laps.getOrNull(i - 1) ?: 0), total) }.reversed()
 
 data class StopwatchUiState(
     val active: Boolean = false,

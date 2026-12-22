@@ -35,4 +35,12 @@
     <string name="action_pause">Pausa</string>
     <string name="action_resume">Riprendi</string>
     <string name="action_stop">Stop</string>
+    <string name="action_skip">Salta fase</string>
+    <string name="notification_change">Cambia</string>
+    <string name="notification_paused">In pausa</string>
+    <string name="notification_next">Poi %1$s</string>
+    <string name="round_of">Round %1$d/%2$d</string>
+    <string name="cycle_of">Ciclo %1$d/%2$d</string>
+    <string name="time_to_end">Alla fine %1$s</string>
+    <string name="next_alert_at">Avviso a %1$s</string>
 </resources>

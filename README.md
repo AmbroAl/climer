@@ -22,6 +22,7 @@ I permessi che usa sono solo questi:
 | Permesso | A cosa serve |
 | --- | --- |
 | `POST_NOTIFICATIONS` | la notifica del timer o del cronometro in corso |
+| `POST_PROMOTED_NOTIFICATIONS` | da Android 16, tenere quella notifica in evidenza |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | tenere vivo il timer a schermo spento |
 | `WAKE_LOCK` | non far addormentare il telefono mentre il timer corre |
 | `VIBRATE` | la vibrazione dei segnali |
