@@ -11,6 +11,7 @@ import io.github.ambroal.climer.data.db.entity.MeasureTypeEntity
 import io.github.ambroal.climer.data.db.entity.ProgramEntity
 import io.github.ambroal.climer.data.db.entity.SavedTimerEntity
 import io.github.ambroal.climer.data.db.entity.SessionTemplateEntity
+import io.github.ambroal.climer.data.db.entity.StopwatchRecordEntity
 import io.github.ambroal.climer.data.db.entity.WorkoutLogEntity
 import io.github.ambroal.climer.domain.interval.IntervalConfig
 import io.github.ambroal.climer.domain.load.LoadSpec
@@ -46,6 +47,9 @@ class BackupRepositoryTest : DbTestBase() {
                 config = IntervalConfig(10, 7, 3, 30, 6, 10, 0)
             )
         )
+        target.stopwatchRecordDao().insert(
+            StopwatchRecordEntity(name = "Trazioni", note = "n", elapsedMs = 252_800, laps = listOf(122_400), savedAt = 9)
+        )
         val w = target.workoutDao().insertWorkout(
             WorkoutLogEntity(sourceSessionId = session, programName = "No-hang", sessionName = "Venerdì", startedAt = 5)
         )
@@ -72,7 +76,8 @@ class BackupRepositoryTest : DbTestBase() {
         target.programDao().allSessions(),
         target.programDao().allBlocks(),
         target.workoutDao().allWorkouts(),
-        target.workoutDao().allBlockLogs()
+        target.workoutDao().allBlockLogs(),
+        target.stopwatchRecordDao().all()
     )
 
     @Test
@@ -124,5 +129,13 @@ class BackupRepositoryTest : DbTestBase() {
         assertEquals(0, stopped)
         repo.import(ByteArrayInputStream(out.toByteArray())) { stopped++ }
         assertEquals(1, stopped)
+    }
+
+    @Test
+    fun `un backup precedente alla 0_4 non cancella i tempi salvati`() = runTest {
+        db.stopwatchRecordDao().insert(StopwatchRecordEntity(name = "Trazioni", elapsedMs = 1, savedAt = 1))
+        val old = """{"version":1,"exportedAt":0}"""
+        assertTrue(BackupRepository(db) { 0L }.import(ByteArrayInputStream(old.toByteArray())) is ImportResult.Success)
+        assertEquals(1, db.stopwatchRecordDao().all().size)
     }
 }

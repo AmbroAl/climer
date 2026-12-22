@@ -7,6 +7,7 @@ import io.github.ambroal.climer.data.db.entity.MeasureTypeEntity
 import io.github.ambroal.climer.data.db.entity.ProgramEntity
 import io.github.ambroal.climer.data.db.entity.SavedTimerEntity
 import io.github.ambroal.climer.data.db.entity.SessionTemplateEntity
+import io.github.ambroal.climer.data.db.entity.StopwatchRecordEntity
 import io.github.ambroal.climer.data.db.entity.WorkoutLogEntity
 import java.time.LocalDate
 import kotlinx.serialization.KSerializer
@@ -37,5 +38,7 @@ data class BackupData(
     val measureTypes: List<MeasureTypeEntity> = emptyList(),
     val measureEntries: List<MeasureEntryEntity> = emptyList(),
     val workouts: List<WorkoutLogEntity> = emptyList(),
-    val blockLogs: List<BlockLogEntity> = emptyList()
+    val blockLogs: List<BlockLogEntity> = emptyList(),
+    /** Null nei backup precedenti alla 0.4: chi importa non deve dedurne che non ci fossero tempi salvati. */
+    val stopwatchRecords: List<StopwatchRecordEntity>? = null
 )

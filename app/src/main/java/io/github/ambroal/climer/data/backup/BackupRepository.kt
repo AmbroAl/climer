@@ -32,7 +32,8 @@ class BackupRepository @Inject constructor(private val db: AppDatabase, private 
             measureTypes = db.measureDao().allTypes(),
             measureEntries = db.measureDao().allEntries(),
             workouts = db.workoutDao().allWorkouts(),
-            blockLogs = db.workoutDao().allBlockLogs()
+            blockLogs = db.workoutDao().allBlockLogs(),
+            stopwatchRecords = db.stopwatchRecordDao().all()
         )
         withContext(Dispatchers.IO) {
             out.write(json.encodeToString(BackupData.serializer(), data).toByteArray(Charsets.UTF_8))
@@ -65,6 +66,10 @@ class BackupRepository @Inject constructor(private val db: AppDatabase, private 
                 db.measureDao().insertEntries(data.measureEntries)
                 db.workoutDao().insertWorkouts(data.workouts)
                 db.workoutDao().insertBlockLogs(data.blockLogs)
+                data.stopwatchRecords?.let { records ->
+                    db.stopwatchRecordDao().deleteAll()
+                    db.stopwatchRecordDao().insertAll(records)
+                }
             }
             ImportResult.Success(data.workouts.size, data.programs.size)
         }.getOrDefault(ImportResult.Invalid)
