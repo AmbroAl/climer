@@ -60,6 +60,9 @@ private const val DIGIT_HEIGHT = 0.72f
 
 private val ClockGap = 10.dp
 
+/** Parte dell'altezza libera data alle cifre: a tutta altezza toccano quasi l'etichetta e i pulsanti. */
+private const val CLOCK_FILL = 0.8f
+
 /** Cerchio dietro le icone: scuro sui colori delle fasi, chiaro sul grigio scuro dove altrimenti non si vedrebbe. */
 private val LocalButtonColor = staticCompositionLocalOf { Color.Black.copy(alpha = 0.2f) }
 
@@ -105,7 +108,7 @@ fun FittedClock(title: String?, time: String?, color: Color, modifier: Modifier 
             else -> (maxHeight * 0.17f).coerceIn(20.dp, 40.dp)
         }
         val density = LocalDensity.current
-        val byHeight = with(density) { ((maxHeight - titleHeight - ClockGap * 2) / DIGIT_HEIGHT).coerceAtLeast(1.dp).toSp() }
+        val byHeight = with(density) { ((maxHeight - titleHeight - ClockGap * 2) * CLOCK_FILL / DIGIT_HEIGHT).coerceAtLeast(1.dp).toSp() }
         val byWidth = time?.let { fittingFontSize(it, maxWidth, FontWeight.Black) } ?: 0f
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (title != null) {
