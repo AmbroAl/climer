@@ -8,7 +8,12 @@ import io.github.ambroal.climer.domain.load.SideLoad
 data class CueOutput(val sound: Boolean, val voice: Boolean, val vibrate: Boolean)
 
 /** I suoni sono contenuti multimediali: seguono il volume multimediale, non la suoneria (si sentono anche in silenzioso). */
-fun cueOutputFor(settings: AppSettings): CueOutput = CueOutput(sound = true, voice = settings.voice, vibrate = settings.vibration)
+fun cueOutputFor(settings: AppSettings, voiceAvailable: Boolean = true): CueOutput = CueOutput(
+    sound = true,
+    voice =
+    settings.voice && voiceAvailable,
+    vibrate = settings.vibration
+)
 
 enum class ToneKind { SHORT, WORK, REST, TICK, FINISH }
 
@@ -90,11 +95,20 @@ fun planCueActions(
 }
 
 /** Avvisi del cronometro: le opzioni sono le sue, indipendenti da quelle del timer. */
-fun planStopwatchActions(cues: List<Cue>, elapsedMs: Long, settings: AppSettings, output: CueOutput): List<CueAction> {
+fun planStopwatchActions(
+    cues: List<Cue>,
+    elapsedMs: Long,
+    settings: AppSettings,
+    output: CueOutput,
+    voiceAvailable: Boolean = true
+): List<CueAction> {
     if (cues.none { it is Cue.Interval }) return emptyList()
     return buildList {
-        if (settings.stopwatchSound && output.sound) add(CueAction.Tone(ToneKind.WORK))
-        if (settings.stopwatchVoice) add(CueAction.Speak(Speech.Elapsed(elapsedMs)))
+        val speak = settings.stopwatchVoice && voiceAvailable
+        // Voce richiesta ma non disponibile sul telefono: suona il tono, altrimenti l'avviso sarebbe muto.
+        val toneForVoice = settings.stopwatchVoice && !voiceAvailable
+        if ((settings.stopwatchSound || toneForVoice) && output.sound) add(CueAction.Tone(ToneKind.WORK))
+        if (speak) add(CueAction.Speak(Speech.Elapsed(elapsedMs)))
         if (settings.stopwatchVibrate) add(CueAction.Vibrate(400))
     }
 }

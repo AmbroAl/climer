@@ -57,6 +57,10 @@ class CuePlayer @Inject constructor(
         CueTone.entries.map(::toneRes) + listOf(R.raw.cue_short, R.raw.cue_tick, R.raw.cue_finish)
     )
     private var tts: TextToSpeech? = null
+
+    // Vera finché non si scopre il contrario: durante l'avvio della sintesi le frasi restano in attesa.
+    @Volatile
+    private var voiceAvailable = true
     private val speech = SpeechGate { text -> tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cue") }
     private var focusRequest: AudioFocusRequest? = null
     private val releaseFocus = Runnable { abandonFocus() }
@@ -65,8 +69,9 @@ class CuePlayer @Inject constructor(
         scope.launch { settingsRepository.settings.collect { settings = it } }
         // Creato subito, non al primo annuncio: l'inizializzazione richiede qualche istante.
         tts = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.ITALIAN
+            val italian = if (status == TextToSpeech.SUCCESS) tts?.setLanguage(Locale.ITALIAN) else null
+            voiceAvailable = italian != null && italian >= TextToSpeech.LANG_AVAILABLE
+            if (voiceAvailable) {
                 tts?.setAudioAttributes(MEDIA_ATTRIBUTES)
                 speech.onReady()
             }
@@ -77,9 +82,9 @@ class CuePlayer @Inject constructor(
 
     override fun play(cues: List<Cue>, ui: RunningUi) {
         val s = settings
-        val output = cueOutputFor(s)
+        val output = cueOutputFor(s, voiceAvailable)
         if (ui.mode == RunMode.STOPWATCH) {
-            execute(planStopwatchActions(cues, ui.elapsedMs, s, output), s)
+            execute(planStopwatchActions(cues, ui.elapsedMs, s, output, voiceAvailable), s)
             return
         }
         // Primo segnale di ogni blocco di una seduta avviata per intero: si annuncia il blocco invece di "Prepara".
